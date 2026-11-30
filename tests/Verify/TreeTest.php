@@ -152,11 +152,23 @@ final class TreeTest extends TestCase {
 			array( 'sugarcommerce/s3', 'arraypress/edd-registrars' ),
 			Tree::packages_shipping_tests(
 				array(
-					'/site/plugin/vendor-prefixed/sugarcommerce/s3/tests/ATest.php',
-					'/site/plugin/vendor-prefixed/sugarcommerce/s3/tests/BTest.php',
-					'/site/plugin/vendor-prefixed/arraypress/edd-registrars/tests/CTest.php',
-				)
+					'/site/plugin/libraries/sugarcommerce/s3/tests/ATest.php',
+					'/site/plugin/libraries/sugarcommerce/s3/tests/BTest.php',
+					'/site/plugin/libraries/arraypress/edd-registrars/tests/CTest.php',
+				),
+				'/site/plugin/libraries/'
 			)
+		);
+	}
+
+	public function test_a_package_is_named_from_the_target_not_from_a_folder_inside_it(): void {
+		$this->assertSame(
+			array( 'sugarcommerce/s3' ),
+			Tree::packages_shipping_tests(
+				array( '/site/libraries/my-plugin/libraries/sugarcommerce/s3/tests/ATest.php' ),
+				'/site/libraries/my-plugin/libraries'
+			),
+			'The site folder being called libraries too changes nothing.'
 		);
 	}
 }

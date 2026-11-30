@@ -169,6 +169,56 @@ final class ConsoleTest extends TestCase {
 		);
 	}
 
+	public function test_verify_looks_where_composer_json_says_strauss_wrote(): void {
+		$root = $this->built( array( 'Mine\\Lib\\A\\Signer', 'Mine\\Lib\\A\\Signed', 'Mine\\Lib\\A\\Words' ) );
+
+		rename( $root . '/vendor-prefixed', $root . '/libraries' );
+
+		$this->assertSame(
+			array( 1, '', "verify-build: vendor-prefixed/ not found — run `composer build` first.\n" ),
+			$this->run_command( array( 'verify' ), $root ),
+			'Without composer.json, Strauss\'s default.'
+		);
+
+		file_put_contents( $root . '/composer.json', '{"extra":{"strauss":{"target_directory":"libraries"}}}' );
+
+		$this->assertSame(
+			array( 1, '', "verify-build: FAILED — the plugin requires files the build does not contain.\n\n  my-plugin.php requires vendor-prefixed/autoload.php\n\nThis fatals on activation.\n" ),
+			$this->run_command( array( 'verify' ), $root ),
+			'A main file still requiring the old folder is the half-done rename this has to catch.'
+		);
+
+		file_put_contents( $root . '/my-plugin.php', "<?php\nrequire_once __DIR__ . '/libraries/autoload.php';\n" );
+
+		$this->assertSame(
+			array( 0, "verify-build: OK — all 3 prefixed types resolve through the autoloader.\n", '' ),
+			$this->run_command( array( 'verify' ), $root )
+		);
+	}
+
+	public function test_a_zip_is_checked_for_the_autoloader_the_plugin_builds(): void {
+		$root = $this->workspace( array( 'composer.json' => '{"extra":{"strauss":{"target_directory":"libraries"}}}' ), 'my-plugin' );
+		$dist = $this->workspace(
+			array(
+				'my-plugin.php'          => "<?php\n",
+				'libraries/autoload.php' => "<?php\n",
+			),
+			'my-plugin'
+		);
+
+		$this->assertSame( 0, $this->run_command( array( 'verify', '--dist=' . $dist ), $root )[0] );
+
+		$this->assertSame(
+			array( 1, '', "verify-build: FAILED — the zip is not shippable.\n\n  vendor-prefixed/autoload.php is missing\n" ),
+			$this->run_command( array( 'verify', '--dist=' . $dist, '--target=vendor-prefixed' ), $root ),
+			'--target= says so outright, over composer.json.'
+		);
+	}
+
+	public function test_verify_refuses_an_argument_it_does_not_know(): void {
+		$this->assertSame( 2, $this->run_command( array( 'verify', '--dst=/tmp/x' ) )[0] );
+	}
+
 	public function test_the_script_itself_runs_without_the_plugins_autoloader(): void {
 		$root = $this->built( array( 'Mine\\Lib\\A\\Signer', 'Mine\\Lib\\A\\Signed', 'Mine\\Lib\\A\\Words' ) );
 		$bin  = dirname( __DIR__ ) . '/bin/sugar-build';

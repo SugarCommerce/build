@@ -28,6 +28,11 @@ use SugarCommerce\Build\Verify\Tree;
  *     sugar-build verify                                the working tree's prefixed autoloader
  *     sugar-build verify --dist=<folder>                an unpacked zip
  *
+ * `verify` looks for the prefixed packages where the plugin's composer.json
+ * tells Strauss to write them (`extra.strauss.target_directory`), read from
+ * the folder it runs in; `--target=<folder>` says so outright. An unpacked
+ * zip has no composer.json, so a build script runs it from the plugin.
+ *
  * Exit 0 when the build is good, 1 when it is not and 2 for a command that
  * is not one of these.
  *
@@ -78,13 +83,21 @@ final class Console {
 		}
 
 		if ( 'verify' === $command ) {
+			$root   = rtrim( $root, '/' );
+			$target = Target::of( $root );
+			$dist   = null;
+
 			foreach ( $args as $arg ) {
 				if ( str_starts_with( $arg, '--dist=' ) ) {
-					return $this->verify_dist( rtrim( substr( $arg, 7 ), '/' ) );
+					$dist = rtrim( substr( $arg, 7 ), '/' );
+				} elseif ( str_starts_with( $arg, '--target=' ) && '' !== trim( substr( $arg, 9 ), '/ ' ) ) {
+					$target = trim( substr( $arg, 9 ), '/ ' );
+				} else {
+					return $this->usage();
 				}
 			}
 
-			return $this->verify_tree( rtrim( $root, '/' ) );
+			return null === $dist ? $this->verify_tree( $root, $target ) : $this->verify_dist( $dist, $target );
 		}
 
 		return $this->usage();
@@ -139,18 +152,19 @@ final class Console {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param string $dist The unpacked plugin folder.
+	 * @param string $dist   The unpacked plugin folder.
+	 * @param string $target The folder Strauss wrote to.
 	 *
 	 * @return int
 	 */
-	private function verify_dist( string $dist ): int {
+	private function verify_dist( string $dist, string $target ): int {
 		if ( ! Dist::is_plugin( $dist ) ) {
 			fwrite( $this->err, "verify-build: {$dist} is not an unpacked plugin.\n" );
 
 			return 1;
 		}
 
-		$failures = Dist::failures( $dist );
+		$failures = Dist::failures( $dist, $target );
 
 		if ( $failures ) {
 			fwrite( $this->err, "verify-build: FAILED — the zip is not shippable.\n\n  " . implode( "\n  ", $failures ) . "\n" );
@@ -168,15 +182,16 @@ final class Console {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param string $root The plugin's folder.
+	 * @param string $root   The plugin's folder.
+	 * @param string $target The folder Strauss wrote to.
 	 *
 	 * @return int
 	 */
-	private function verify_tree( string $root ): int {
-		$vendor_dir = $root . '/vendor-prefixed';
+	private function verify_tree( string $root, string $target ): int {
+		$vendor_dir = $root . '/' . $target;
 
 		if ( ! is_dir( $vendor_dir ) ) {
-			fwrite( $this->err, "verify-build: vendor-prefixed/ not found — run `composer build` first.\n" );
+			fwrite( $this->err, "verify-build: {$target}/ not found — run `composer build` first.\n" );
 
 			return 1;
 		}
@@ -208,7 +223,7 @@ final class Console {
 		$types  = Tree::types( $vendor_dir, $tests );
 
 		if ( ! $types ) {
-			fwrite( $this->err, "verify-build: no classes found under vendor-prefixed/ — build looks empty.\n" );
+			fwrite( $this->err, "verify-build: no classes found under {$target}/ — build looks empty.\n" );
 
 			return 1;
 		}
@@ -239,7 +254,7 @@ final class Console {
 
 		fwrite( $this->out, "verify-build: OK — all {$checked} prefixed types resolve through the autoloader.\n" );
 
-		$packages = Tree::packages_shipping_tests( $tests );
+		$packages = Tree::packages_shipping_tests( $tests, $vendor_dir );
 
 		if ( $packages ) {
 			fwrite(
@@ -266,7 +281,7 @@ final class Console {
 			"usage: sugar-build textdomain rewrite <domain> <dir>\n"
 			. "       sugar-build textdomain check <dir>\n"
 			. "       sugar-build textdomain pot <domain> <dir> <file.pot>\n"
-			. "       sugar-build verify [--dist=<folder>]\n"
+			. "       sugar-build verify [--dist=<folder>] [--target=<folder>]\n"
 		);
 
 		return 2;

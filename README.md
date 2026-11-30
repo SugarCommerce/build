@@ -74,7 +74,9 @@ one of these.
 }
 ```
 
-`verify` checks the folder it is run from. The build script installs the
+`verify` checks the folder it is run from, under the folder its composer.json
+tells Strauss to write to (`extra.strauss.target_directory`, `vendor-prefixed`
+when unset; `--target=` overrides it). The build script installs the
 staging copy with `--no-dev`, where this package is absent, so it puts the
 working tree's `vendor/bin` on the `PATH` first:
 

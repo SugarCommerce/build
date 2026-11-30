@@ -15,6 +15,7 @@ namespace SugarCommerce\Build\Verify;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use SugarCommerce\Build\Target;
 use SugarCommerce\Build\TextDomain\Domains;
 
 /**
@@ -56,12 +57,13 @@ final class Dist {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param string $dist The unpacked plugin folder, named for its slug.
+	 * @param string $dist   The unpacked plugin folder, named for its slug.
+	 * @param string $target The folder Strauss wrote to, relative to the plugin.
 	 *
 	 * @return list<string> One line for each failure; none when the zip is
 	 *                      shippable.
 	 */
-	public static function failures( string $dist ): array {
+	public static function failures( string $dist, string $target = Target::DEFAULT ): array {
 		$dist     = rtrim( $dist, '/' );
 		$failures = array();
 
@@ -71,8 +73,8 @@ final class Dist {
 			}
 		}
 
-		if ( ! is_file( $dist . '/vendor-prefixed/autoload.php' ) ) {
-			$failures[] = 'vendor-prefixed/autoload.php is missing';
+		if ( ! is_file( $dist . '/' . $target . '/autoload.php' ) ) {
+			$failures[] = $target . '/autoload.php is missing';
 		}
 
 		// The libraries' strings must carry the plugin's text domain, or its

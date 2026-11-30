@@ -224,15 +224,16 @@ final class Tree {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param list<string> $tests Test files, from {@see self::types()}.
+	 * @param list<string> $tests      Test files, from {@see self::types()}.
+	 * @param string       $vendor_dir The prefixed vendor folder.
 	 *
 	 * @return list<string> "vendor/name" for each.
 	 */
-	public static function packages_shipping_tests( array $tests ): array {
+	public static function packages_shipping_tests( array $tests, string $vendor_dir ): array {
 		$packages = array();
 
 		foreach ( $tests as $path ) {
-			if ( preg_match( '#vendor-prefixed/([^/]+/[^/]+)/#', $path, $m ) ) {
+			if ( preg_match( '#^' . preg_quote( rtrim( $vendor_dir, '/' ), '#' ) . '/([^/]+/[^/]+)/#', $path, $m ) ) {
 				$packages[ $m[1] ] = true;
 			}
 		}

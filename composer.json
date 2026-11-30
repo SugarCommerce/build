@@ -1,0 +1,70 @@
+{
+  "name": "sugarcommerce/build",
+  "description": "What a plugin's build runs: gives the bundled libraries' strings the plugin's text domain, writes its .pot, and checks that the prefixed autoloader and the zip are what a customer can load. Development only.",
+  "type": "library",
+  "license": "GPL-2.0-or-later",
+  "homepage": "https://github.com/sugarcommerce/build",
+  "authors": [
+    {
+      "name": "David Sherlock",
+      "homepage": "https://arraypress.com/"
+    }
+  ],
+  "require": {
+    "php": ">=8.3",
+    "ext-mbstring": "*",
+    "ext-tokenizer": "*"
+  },
+  "bin": [
+    "bin/sugar-build"
+  ],
+  "autoload": {
+    "psr-4": {
+      "SugarCommerce\\Build\\": "src/"
+    }
+  },
+  "config": {
+    "optimize-autoloader": true,
+    "sort-packages": true,
+    "preferred-install": "dist",
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": false
+    }
+  },
+  "minimum-stability": "dev",
+  "prefer-stable": true,
+  "support": {
+    "issues": "https://github.com/sugarcommerce/build/issues",
+    "source": "https://github.com/sugarcommerce/build"
+  },
+  "keywords": [
+    "wordpress",
+    "build",
+    "strauss",
+    "textdomain",
+    "i18n",
+    "pot",
+    "autoload",
+    "release"
+  ],
+  "require-dev": {
+    "phpcompatibility/phpcompatibility-wp": "^2.1",
+    "phpunit/phpunit": "^12.0",
+    "squizlabs/php_codesniffer": "^3.13.5",
+    "wp-coding-standards/wpcs": "^3.4"
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "SugarCommerce\\Build\\Tests\\": "tests/"
+    },
+    "exclude-from-classmap": [
+      "/tests/bootstrap.php"
+    ]
+  },
+  "scripts": {
+    "test": "phpunit",
+    "lint": "phpcs",
+    "format": "phpcbf --standard=phpcs-format.xml.dist",
+    "format:check": "phpcs --standard=phpcs-format.xml.dist"
+  }
+}

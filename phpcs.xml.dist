@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<ruleset name="Build">
+    <description>Defect-hunting sniffs. Preferences live in phpcs-format.xml.dist.</description>
+
+    <file>src</file>
+
+    <arg name="extensions" value="php"/>
+    <arg name="colors"/>
+    <arg value="sp"/>
+
+    <config name="testVersion" value="8.3-"/>
+    <config name="installed_paths" value="vendor/wp-coding-standards/wpcs,vendor/phpcompatibility/php-compatibility,vendor/phpcompatibility/phpcompatibility-paragonie,vendor/phpcompatibility/phpcompatibility-wp,vendor/phpcsstandards/phpcsutils,vendor/phpcsstandards/phpcsextra"/>
+
+    <rule ref="PHPCompatibilityWP"/>
+    <rule ref="WordPress.Security"/>
+    <rule ref="WordPress.DB"/>
+    <rule ref="WordPress.WP.I18n"/>
+
+    <!--
+        No runtime code interpreter. This package never ships in a plugin, but
+        the rule is the same in every SugarCommerce package and costs nothing
+        to keep.
+    -->
+    <rule ref="Squiz.PHP.Eval">
+        <type>error</type>
+    </rule>
+
+</ruleset>

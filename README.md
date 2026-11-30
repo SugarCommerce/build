@@ -1,0 +1,102 @@
+# Build
+
+What a plugin's build runs: gives the bundled libraries' strings the plugin's
+text domain, writes its `.pot`, and checks that the prefixed autoloader and
+the zip are what a customer can load.
+
+Development only. It is a `require-dev` package: Strauss never copies it and
+no zip ever holds it.
+
+## What it does
+
+A plugin that bundles the SugarCommerce packages with Strauss has three ways
+to ship broken that say nothing at build time:
+
+* The libraries write their strings in `sugarcommerce` (and edd-registrars in
+  `arraypress`). Shipped that way, a language pack for the plugin never
+  translates them.
+* Composer's classmap generator silently skips a class whose filename does not
+  match its name. One typo (`SIgner.php`) removes a class from the build, and
+  the first to find out is whoever activates the plugin.
+* A name Strauss did not rename stays `SugarCommerce\…`, and with SugarCart
+  active finds SugarCart's copy: another plugin's classes, at another version.
+
+Every plugin carried its own copy of the two scripts that catch these, and the
+copies had drifted. This is the one copy.
+
+## Installation
+
+```bash
+composer require --dev sugarcommerce/build
+```
+
+## Commands
+
+```bash
+# Give the library strings under a folder the plugin's domain. PHP by
+# tokenizer, scripts built or not; only the domain argument of a gettext call
+# changes.
+sugar-build textdomain rewrite my-plugin build/my-plugin/vendor-prefixed
+
+# Exit 1 if a library domain is left.
+sugar-build textdomain check build/my-plugin
+
+# Write the plugin's .pot from a built copy, library strings and scripts included.
+sugar-build textdomain pot my-plugin build/my-plugin languages/my-plugin.pot
+
+# The working tree: every file the entry files require is there, and every
+# type under vendor-prefixed/ resolves through its autoloader.
+sugar-build verify
+
+# An unpacked zip: no development file, the autoloader present, no library
+# text domain and no unprefixed SugarCommerce\ name.
+sugar-build verify --dist=/tmp/check/my-plugin
+```
+
+Exit 0 when the build is good, 1 when it is not, 2 for a command that is not
+one of these.
+
+## In a plugin
+
+`composer.json`:
+
+```json
+"scripts": {
+    "prefix": [
+        "@setup-strauss",
+        "@php -d error_reporting=E_ALL^E_DEPRECATED bin/strauss.phar",
+        "sugar-build verify"
+    ],
+    "pot": [
+        "@build",
+        "sugar-build textdomain pot my-plugin build/my-plugin languages/my-plugin.pot"
+    ]
+}
+```
+
+`verify` checks the folder it is run from. The build script installs the
+staging copy with `--no-dev`, where this package is absent, so it puts the
+working tree's `vendor/bin` on the `PATH` first:
+
+```sh
+PATH="$ROOT/vendor/bin:$PATH"
+export PATH
+```
+
+## What `verify` leaves alone
+
+* The Freemius SDK loads its own classes from `start.php`, so the autoloader
+  is not asked for them.
+* A file its own package loads with `require_once __DIR__ . '/File.php'` is
+  not meant to resolve through the autoloader. A type no file requires and no
+  autoloader resolves still fails.
+* Test files in a package are reported, not failed: that package is missing
+  an `export-ignore` rule.
+
+## Requirements
+
+PHP 8.3 with the tokenizer and mbstring extensions. No WordPress.
+
+## Licence
+
+GPL-2.0-or-later

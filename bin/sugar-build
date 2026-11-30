@@ -1,0 +1,35 @@
+#!/usr/bin/env php
+<?php
+/**
+ * sugar-build: the checks and rewrites a plugin's build runs.
+ *
+ * Loads this package's own classes and nothing else. The plugin's
+ * vendor/autoload.php is deliberately not used: `verify` loads the plugin's
+ * prefixed autoloader to question it, and a second Composer autoloader beside
+ * that one -- with its files-autoload entries -- is exactly what a build
+ * check should not depend on.
+ *
+ * @package SugarCommerce\Build
+ */
+
+declare( strict_types=1 );
+
+if ( 'cli' !== PHP_SAPI ) {
+	exit( 1 );
+}
+
+spl_autoload_register(
+	static function ( string $name ): void {
+		$prefix = 'SugarCommerce\\Build\\';
+
+		if ( str_starts_with( $name, $prefix ) ) {
+			$file = dirname( __DIR__ ) . '/src/' . str_replace( '\\', '/', substr( $name, strlen( $prefix ) ) ) . '.php';
+
+			if ( is_file( $file ) ) {
+				require $file;
+			}
+		}
+	}
+);
+
+exit( ( new SugarCommerce\Build\Console( STDOUT, STDERR ) )->run( array_slice( $argv, 1 ), (string) getcwd() ) );

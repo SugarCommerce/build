@@ -1,0 +1,153 @@
+<?php
+/**
+ * What must not be in a plugin's zip.
+ *
+ * @package   SugarCommerce\Build
+ * @copyright Copyright (c) 2026, ArrayPress Limited
+ * @license   GPL-2.0-or-later
+ * @since     1.0.0
+ */
+
+declare( strict_types=1 );
+
+namespace SugarCommerce\Build\Verify;
+
+use FilesystemIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SugarCommerce\Build\TextDomain\Domains;
+
+/**
+ * Class Dist
+ *
+ * Checks an unpacked zip, the copy a customer gets: no development file in
+ * it, the prefixed autoloader there, no library text domain left and no
+ * `SugarCommerce\` name Strauss did not rename.
+ *
+ * @since 1.0.0
+ */
+final class Dist {
+
+	/**
+	 * What only builds the plugin, never the customer's copy.
+	 *
+	 * @since 1.0.0
+	 */
+	public const array DEVELOPMENT = array(
+		'.git',
+		'.github',
+		'bin',
+		'build',
+		'node_modules',
+		'tests',
+		'vendor',
+		'composer.json',
+		'composer.lock',
+		'phpunit.xml.dist',
+		'phpunit-integration.xml.dist',
+		'phpcs.xml.dist',
+		'phpcs-format.xml.dist',
+		'CLAUDE.md',
+		'HANDOVER.md',
+	);
+
+	/**
+	 * Everything wrong with an unpacked zip.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $dist The unpacked plugin folder, named for its slug.
+	 *
+	 * @return list<string> One line for each failure; none when the zip is
+	 *                      shippable.
+	 */
+	public static function failures( string $dist ): array {
+		$dist     = rtrim( $dist, '/' );
+		$failures = array();
+
+		foreach ( self::DEVELOPMENT as $dev ) {
+			if ( file_exists( $dist . '/' . $dev ) ) {
+				$failures[] = "a development file shipped: {$dev}";
+			}
+		}
+
+		if ( ! is_file( $dist . '/vendor-prefixed/autoload.php' ) ) {
+			$failures[] = 'vendor-prefixed/autoload.php is missing';
+		}
+
+		// The libraries' strings must carry the plugin's text domain, or its
+		// language pack never translates them.
+		foreach ( Domains::leftovers( $dist ) as $where ) {
+			$failures[] = "a library text domain is left in {$where}";
+		}
+
+		foreach ( self::unprefixed( $dist ) as $where ) {
+			$failures[] = "an unprefixed SugarCommerce\\ name is left in {$where}";
+		}
+
+		return $failures;
+	}
+
+	/**
+	 * Whether a folder is an unpacked plugin: it holds a main file named
+	 * for it.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $dist The folder.
+	 *
+	 * @return bool
+	 */
+	public static function is_plugin( string $dist ): bool {
+		$dist = rtrim( $dist, '/' );
+
+		return is_file( $dist . '/' . basename( $dist ) . '.php' );
+	}
+
+	/**
+	 * Every unprefixed `SugarCommerce\` name left in a folder's PHP.
+	 *
+	 * Strauss rewrites the namespaces of the packages it bundles. A name it
+	 * missed -- a string, or an import of a package the plugin did not
+	 * bundle -- stays `SugarCommerce\…`, and with SugarCart active (it loads
+	 * the packages unprefixed) finds SugarCart's copy: another plugin's
+	 * classes, at another version. A namespace, an import, a class name or
+	 * a string all count; comments do not.
+	 *
+	 * A name written from the root counts too -- `\SugarCommerce\Money\Amount`
+	 * inline, or `'\\SugarCommerce\\Money'` in a string. What does not is
+	 * the same word further into a name: `Mine\Lib\SugarCommerce\…` has been
+	 * renamed.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $dir The folder.
+	 *
+	 * @return list<string> "file:line name" for each.
+	 */
+	public static function unprefixed( string $dir ): array {
+		$left  = array();
+		$dir   = rtrim( $dir, '/' );
+		$files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $dir, FilesystemIterator::SKIP_DOTS ) );
+
+		foreach ( $files as $file ) {
+			$path = str_replace( '\\', '/', $file->getPathname() );
+
+			if ( 'php' !== $file->getExtension() || str_contains( $path, '/freemius/' ) ) {
+				continue;
+			}
+
+			foreach ( token_get_all( (string) file_get_contents( $path ) ) as $token ) {
+				if ( is_array( $token )
+					&& in_array( $token[0], array( T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE ), true )
+					&& preg_match( '/(?<![\w\\\\])\\\\{0,2}SugarCommerce\\\\{1,2}[A-Za-z]/', $token[1] ) ) {
+					$left[] = substr( $path, strlen( $dir ) + 1 ) . ':' . $token[2] . ' ' . $token[1];
+				}
+			}
+		}
+
+		sort( $left );
+
+		return $left;
+	}
+}

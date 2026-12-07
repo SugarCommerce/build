@@ -19,8 +19,6 @@ use SugarCommerce\Build\Target;
 use SugarCommerce\Build\TextDomain\Domains;
 
 /**
- * Class Dist
- *
  * Checks an unpacked zip, the copy a customer gets: no development file in
  * it, the prefixed autoloader there, no library text domain left and no
  * `SugarCommerce\` name Strauss did not rename.

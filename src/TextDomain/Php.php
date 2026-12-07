@@ -13,8 +13,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\Build\TextDomain;
 
 /**
- * Class Php
- *
  * Finds the gettext calls in a PHP file with the tokenizer, so that only an
  * argument of a call is ever read or rewritten: the word `sugarcommerce` as
  * an ordinary string, in a comment or in a method named `__()` is left alone.

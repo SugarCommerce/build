@@ -18,8 +18,6 @@ use SugarCommerce\Build\Verify\Dist;
 use SugarCommerce\Build\Verify\Tree;
 
 /**
- * Class Console
- *
  * What `bin/sugar-build` runs:
  *
  *     sugar-build textdomain rewrite <domain> <dir>     give <dir>'s library strings <domain>

@@ -13,8 +13,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\Build\TextDomain;
 
 /**
- * Class Pot
- *
  * Writes the template translators work from. It reads a built copy of the
  * plugin, so the libraries' strings are in it under the plugin's own domain,
  * and it reads the scripts too, so a language pack can translate what they

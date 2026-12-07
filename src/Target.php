@@ -13,8 +13,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\Build;
 
 /**
- * Class Target
- *
  * The folder is the plugin's `extra.strauss.target_directory`. Strauss's own
  * default is `vendor-prefixed`, and that is what an unset value means here
  * too, so a plugin that never chose one is read as Strauss built it.

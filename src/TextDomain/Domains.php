@@ -17,8 +17,6 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
 /**
- * Class Domains
- *
  * The SugarCommerce packages write their strings in the `sugarcommerce` text
  * domain and arraypress/edd-registrars in `arraypress`. Shipped that way, a
  * language pack for the plugin that bundles them never translates them. A

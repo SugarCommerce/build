@@ -17,8 +17,6 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
 /**
- * Class Tree
- *
  * Strauss rewrites namespaces and Composer regenerates a classmap-authoritative
  * autoloader, which means a class missing from the map is unloadable at
  * runtime even though the file is sitting right there on disk. Composer's

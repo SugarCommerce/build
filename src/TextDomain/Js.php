@@ -13,8 +13,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\Build\TextDomain;
 
 /**
- * Class Js
- *
  * Finds the `@wordpress/i18n` calls in a script, built or not: `__( … )`,
  * `i18n.__( … )` and a bundler's `(0,r.__)( … )`. There is no JavaScript
  * tokenizer in PHP, so this reads just enough of the language to know where

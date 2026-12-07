@@ -55,6 +55,8 @@ final class Console {
 	private $err;
 
 	/**
+	 * Take the two streams every command writes to.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param resource $out Standard output.

@@ -9,6 +9,26 @@
  * that one -- with its files-autoload entries -- is exactly what a build
  * check should not depend on.
  *
+ * Usage:
+ *   vendor/bin/sugar-build textdomain rewrite <domain> <dir>
+ *   vendor/bin/sugar-build textdomain check <dir>
+ *   vendor/bin/sugar-build textdomain pot <domain> <dir> <file>
+ *   vendor/bin/sugar-build verify [--target=<folder>] [--dist=<folder>]
+ *
+ * Options:
+ *   --target=<folder>  where the prefixed packages are (default: read from
+ *                      composer.json's extra.strauss.target_directory)
+ *   --dist=<folder>    check an unpacked zip rather than the working tree
+ *
+ * Console says what each command does.
+ *
+ * Exit status:
+ *   0  the build is good
+ *   1  it is not: a library text domain is left, or the autoloader fails
+ *   2  the command is not one sugar-build knows
+ *
+ * Run outside the command line, it exits 1 without doing anything.
+ *
  * @package SugarCommerce\Build
  */
 
@@ -18,6 +38,7 @@ if ( 'cli' !== PHP_SAPI ) {
 	exit( 1 );
 }
 
+// Load SugarCommerce\Build\* from this package's src/, and nothing else.
 spl_autoload_register(
 	static function ( string $name ): void {
 		$prefix = 'SugarCommerce\\Build\\';

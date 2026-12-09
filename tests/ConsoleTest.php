@@ -219,6 +219,25 @@ final class ConsoleTest extends TestCase {
 		$this->assertSame( 2, $this->run_command( array( 'verify', '--dst=/tmp/x' ) )[0] );
 	}
 
+	public function test_a_zip_may_ship_a_development_name_it_says_it_ships(): void {
+		$dist = $this->workspace(
+			array(
+				'my-plugin.php'                => "<?php\n",
+				'vendor-prefixed/autoload.php' => "<?php\n",
+				'build/blocks/card/index.js'   => '',
+			),
+			'my-plugin'
+		);
+
+		$this->assertSame(
+			array( 1, '', "verify-build: FAILED — the zip is not shippable.\n\n  a development file shipped: build\n" ),
+			$this->run_command( array( 'verify', '--dist=' . $dist ) )
+		);
+		$this->assertSame( 0, $this->run_command( array( 'verify', '--dist=' . $dist, '--ships=build' ) )[0] );
+		$this->assertSame( 2, $this->run_command( array( 'verify', '--ships=build' ) )[0], 'Only a zip ships anything.' );
+		$this->assertSame( 2, $this->run_command( array( 'verify', '--dist=' . $dist, '--ships=' ) )[0], 'An empty name is not one.' );
+	}
+
 	public function test_the_script_itself_runs_without_the_plugins_autoloader(): void {
 		$root = $this->built( array( 'Mine\\Lib\\A\\Signer', 'Mine\\Lib\\A\\Signed', 'Mine\\Lib\\A\\Words' ) );
 		$bin  = dirname( __DIR__ ) . '/bin/sugar-build';

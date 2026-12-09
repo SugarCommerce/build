@@ -55,17 +55,23 @@ final class Dist {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param string $dist   The unpacked plugin folder, named for its slug.
-	 * @param string $target The folder Strauss wrote to, relative to the plugin.
+	 * A plugin whose runtime is one of the development names -- the blocks
+	 * wp-scripts compiles into `build/`, which the plugin registers from
+	 * there -- names it in `$ships`, and it is not a failure.
+	 *
+	 * @param string       $dist   The unpacked plugin folder, named for its slug.
+	 * @param string       $target The folder Strauss wrote to, relative to the plugin.
+	 * @param list<string> $ships  Development names this plugin ships on purpose.
 	 *
 	 * @return list<string> One line for each failure; none when the zip is
 	 *                      shippable.
 	 */
-	public static function failures( string $dist, string $target = Target::DEFAULT ): array {
+	public static function failures( string $dist, string $target = Target::DEFAULT, array $ships = array() ): array {
 		$dist     = rtrim( $dist, '/' );
 		$failures = array();
+		$ships    = array_map( static fn ( string $name ): string => trim( $name, '/ ' ), $ships );
 
-		foreach ( self::DEVELOPMENT as $dev ) {
+		foreach ( array_diff( self::DEVELOPMENT, $ships ) as $dev ) {
 			if ( file_exists( $dist . '/' . $dev ) ) {
 				$failures[] = "a development file shipped: {$dev}";
 			}

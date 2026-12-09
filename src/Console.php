@@ -25,6 +25,7 @@ use SugarCommerce\Build\Verify\Tree;
  *     sugar-build textdomain pot <domain> <dir> <file>  write <domain>'s strings under <dir> to a .pot
  *     sugar-build verify                                the working tree's prefixed autoloader
  *     sugar-build verify --dist=<folder>                an unpacked zip
+ *     sugar-build verify --dist=<folder> --ships=build  ...that ships build/ on purpose
  *
  * `verify` looks for the prefixed packages where the plugin's composer.json
  * tells Strauss to write them (`extra.strauss.target_directory`), read from
@@ -86,10 +87,13 @@ final class Console {
 			$root   = rtrim( $root, '/' );
 			$target = Target::of( $root );
 			$dist   = null;
+			$ships  = array();
 
 			foreach ( $args as $arg ) {
 				if ( str_starts_with( $arg, '--dist=' ) ) {
 					$dist = rtrim( substr( $arg, 7 ), '/' );
+				} elseif ( str_starts_with( $arg, '--ships=' ) && '' !== trim( substr( $arg, 8 ), '/ ' ) ) {
+					$ships[] = trim( substr( $arg, 8 ), '/ ' );
 				} elseif ( str_starts_with( $arg, '--target=' ) && '' !== trim( substr( $arg, 9 ), '/ ' ) ) {
 					$target = trim( substr( $arg, 9 ), '/ ' );
 				} else {
@@ -97,7 +101,11 @@ final class Console {
 				}
 			}
 
-			return null === $dist ? $this->verify_tree( $root, $target ) : $this->verify_dist( $dist, $target );
+			if ( null === $dist && $ships ) {
+				return $this->usage();
+			}
+
+			return null === $dist ? $this->verify_tree( $root, $target ) : $this->verify_dist( $dist, $target, $ships );
 		}
 
 		return $this->usage();
@@ -152,19 +160,20 @@ final class Console {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param string $dist   The unpacked plugin folder.
-	 * @param string $target The folder Strauss wrote to.
+	 * @param string       $dist   The unpacked plugin folder.
+	 * @param string       $target The folder Strauss wrote to.
+	 * @param list<string> $ships  Development names it ships on purpose.
 	 *
 	 * @return int
 	 */
-	private function verify_dist( string $dist, string $target ): int {
+	private function verify_dist( string $dist, string $target, array $ships = array() ): int {
 		if ( ! Dist::is_plugin( $dist ) ) {
 			fwrite( $this->err, "verify-build: {$dist} is not an unpacked plugin.\n" );
 
 			return 1;
 		}
 
-		$failures = Dist::failures( $dist, $target );
+		$failures = Dist::failures( $dist, $target, $ships );
 
 		if ( $failures ) {
 			fwrite( $this->err, "verify-build: FAILED — the zip is not shippable.\n\n  " . implode( "\n  ", $failures ) . "\n" );
@@ -281,7 +290,7 @@ final class Console {
 			"usage: sugar-build textdomain rewrite <domain> <dir>\n"
 			. "       sugar-build textdomain check <dir>\n"
 			. "       sugar-build textdomain pot <domain> <dir> <file.pot>\n"
-			. "       sugar-build verify [--dist=<folder>] [--target=<folder>]\n"
+			. "       sugar-build verify [--dist=<folder> [--ships=<name>]...] [--target=<folder>]\n"
 		);
 
 		return 2;

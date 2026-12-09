@@ -51,6 +51,10 @@ sugar-build verify
 # An unpacked zip: no development file, the autoloader present, no library
 # text domain and no unprefixed SugarCommerce\ name.
 sugar-build verify --dist=/tmp/check/my-plugin
+
+# The same, for a plugin whose runtime is one of the development names: the
+# blocks wp-scripts compiles into build/ and the plugin registers from there.
+sugar-build verify --dist=/tmp/check/my-plugin --ships=build
 ```
 
 Exit 0 when the build is good, 1 when it is not, 2 for a command that is not

@@ -66,6 +66,27 @@ final class DistTest extends TestCase {
 		);
 	}
 
+	public function test_a_development_name_the_plugin_ships_on_purpose_is_not_a_failure(): void {
+		$dist = $this->workspace(
+			$this->shippable() + array(
+				'build/blocks/card/block.json' => '{}',
+				'tests/SomeTest.php'           => "<?php\n",
+			),
+			'my-plugin'
+		);
+
+		$this->assertSame(
+			array( 'a development file shipped: build', 'a development file shipped: tests' ),
+			Dist::failures( $dist ),
+			'Unnamed, build/ is a development file.'
+		);
+		$this->assertSame(
+			array( 'a development file shipped: tests' ),
+			Dist::failures( $dist, 'vendor-prefixed', array( 'build/' ) ),
+			'Named, it ships; nothing else is excused with it.'
+		);
+	}
+
 	public function test_a_missing_autoloader_is_a_failure(): void {
 		$files = $this->shippable();
 		unset( $files['vendor-prefixed/autoload.php'] );

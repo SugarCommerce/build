@@ -95,6 +95,17 @@ final class ConsoleTest extends TestCase {
 			array( 0, "textdomain: 1 strings written to {$pot}\n", '' ),
 			$this->run_command( array( 'textdomain', 'pot', 'my-plugin', $root, $pot ) )
 		);
+
+		// A template that cannot be written is an error and a failing
+		// command, never "written".
+		file_put_contents( dirname( $root ) . '/blocked', '' );
+
+		$blocked = dirname( $root ) . '/blocked/languages/my-plugin.pot';
+
+		$this->assertSame(
+			array( 1, '', 'textdomain: could not make ' . dirname( $blocked ) . "\n" ),
+			@$this->run_command( array( 'textdomain', 'pot', 'my-plugin', $root, $blocked ) ) // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- mkdir()'s own warning, which the message replaces.
+		);
 		$this->assertStringContainsString( "\"Project-Id-Version: My Plugin\\n\"\n", (string) file_get_contents( $pot ) );
 		$this->assertStringContainsString( "#: vendor-prefixed/pkg/a/src/Words.php:6\nmsgid \"Theirs\"\n", (string) file_get_contents( $pot ) );
 	}

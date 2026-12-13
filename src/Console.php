@@ -145,7 +145,13 @@ final class Console {
 		}
 
 		if ( 'pot' === $action && 4 === $count && is_dir( $args[2] ) ) {
-			$entries = Pot::write( $args[1], $args[2], $args[3], Pot::plugin_name( $args[2], $args[1] ) );
+			try {
+				$entries = Pot::write( $args[1], $args[2], $args[3], Pot::plugin_name( $args[2], $args[1] ) );
+			} catch ( \RuntimeException $failed ) {
+				fwrite( $this->err, $failed->getMessage() . "\n" );
+
+				return 1;
+			}
 
 			fwrite( $this->out, 'textdomain: ' . $entries . " strings written to {$args[3]}\n" );
 

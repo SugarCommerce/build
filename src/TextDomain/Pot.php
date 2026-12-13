@@ -33,6 +33,7 @@ final class Pot {
 	 * @param string $name   The plugin's name, for the header.
 	 *
 	 * @return int How many entries.
+	 * @throws \RuntimeException When the template cannot be written.
 	 */
 	public static function write( string $domain, string $dir, string $out, string $name ): int {
 		$dir     = rtrim( $dir, '/' );
@@ -77,7 +78,18 @@ final class Pot {
 			}
 		}
 
-		file_put_contents( $out, self::render( $entries, $domain, $name ) );
+		// The folder is made if it is not there -- a plugin's first template
+		// goes into a languages/ nobody has made yet -- and a template that
+		// could not be written is said, not counted as written.
+		$folder = dirname( $out );
+
+		if ( ! is_dir( $folder ) && ! mkdir( $folder, 0755, true ) && ! is_dir( $folder ) ) {
+			throw new \RuntimeException( "textdomain: could not make {$folder}" ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- A command-line tool's message, never a page's.
+		}
+
+		if ( false === file_put_contents( $out, self::render( $entries, $domain, $name ) ) ) {
+			throw new \RuntimeException( "textdomain: could not write {$out}" ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- A command-line tool's message, never a page's.
+		}
 
 		return count( $entries );
 	}

@@ -187,7 +187,7 @@ final class Console {
 			return 1;
 		}
 
-		fwrite( $this->out, "verify-build: OK — the zip holds no development files, no library text domain (PHP or script) and no unprefixed SugarCommerce\\ name.\n" );
+		fwrite( $this->out, "verify-build: OK — the zip holds no development or hidden files, no library text domain (PHP or script) and no unprefixed SugarCommerce\\ name.\n" );
 
 		return 0;
 	}

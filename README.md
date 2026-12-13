@@ -48,8 +48,9 @@ sugar-build textdomain pot my-plugin build/my-plugin languages/my-plugin.pot
 # type under vendor-prefixed/ resolves through its autoloader.
 sugar-build verify
 
-# An unpacked zip: no development file, the autoloader present, no library
-# text domain and no unprefixed SugarCommerce\ name.
+# An unpacked zip: no development file and no hidden one (WordPress.org
+# refuses a zip for a single dotfile, however deep), the autoloader present,
+# no library text domain and no unprefixed SugarCommerce\ name.
 sugar-build verify --dist=/tmp/check/my-plugin
 
 # The same, for a plugin whose runtime is one of the development names: the

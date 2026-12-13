@@ -13,6 +13,7 @@ declare( strict_types=1 );
 namespace SugarCommerce\Build\Verify;
 
 use FilesystemIterator;
+use RecursiveCallbackFilterIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SugarCommerce\Build\Target;
@@ -20,8 +21,8 @@ use SugarCommerce\Build\TextDomain\Domains;
 
 /**
  * Checks an unpacked zip, the copy a customer gets: no development file in
- * it, the prefixed autoloader there, no library text domain left and no
- * `SugarCommerce\` name Strauss did not rename.
+ * it and no hidden one anywhere, the prefixed autoloader there, no library
+ * text domain left and no `SugarCommerce\` name Strauss did not rename.
  *
  * @since 1.0.0
  */
@@ -77,6 +78,11 @@ final class Dist {
 			}
 		}
 
+		// .git and .github are named above, as what they are.
+		foreach ( array_diff( self::hidden( $dist ), $ships, self::DEVELOPMENT ) as $hidden ) {
+			$failures[] = "a hidden file shipped: {$hidden}";
+		}
+
 		if ( ! is_file( $dist . '/' . $target . '/autoload.php' ) ) {
 			$failures[] = $target . '/autoload.php is missing';
 		}
@@ -92,6 +98,51 @@ final class Dist {
 		}
 
 		return $failures;
+	}
+
+	/**
+	 * Every hidden file or folder in a folder, however deep: a name that
+	 * starts with a dot.
+	 *
+	 * None belongs in a zip. WordPress.org refuses a plugin for one (Plugin
+	 * Check's `hidden_files`), and what leaves one is always somebody's
+	 * tooling -- a browser test's `.last-run.json` inside a bundled library,
+	 * mirrored from a clone, is how the first was found. A hidden folder is
+	 * named once, not once a file in it.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $dir The folder.
+	 *
+	 * @return list<string> Paths relative to the folder, sorted.
+	 */
+	public static function hidden( string $dir ): array {
+		$hidden = array();
+		$dir    = rtrim( $dir, '/' );
+		$walk   = new RecursiveIteratorIterator(
+			new RecursiveCallbackFilterIterator(
+				new RecursiveDirectoryIterator( $dir, FilesystemIterator::SKIP_DOTS ),
+				static function ( $file ) use ( &$hidden, $dir ): bool {
+					if ( ! str_starts_with( $file->getFilename(), '.' ) ) {
+						return true;
+					}
+
+					$hidden[] = substr( str_replace( '\\', '/', $file->getPathname() ), strlen( $dir ) + 1 );
+
+					// Named; nothing inside it is looked at.
+					return false;
+				}
+			),
+			RecursiveIteratorIterator::SELF_FIRST
+		);
+
+		foreach ( $walk as $unused ) {
+			unset( $unused );
+		}
+
+		sort( $hidden );
+
+		return $hidden;
 	}
 
 	/**

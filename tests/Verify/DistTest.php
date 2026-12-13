@@ -87,6 +87,55 @@ final class DistTest extends TestCase {
 		);
 	}
 
+	/**
+	 * WordPress.org refuses a zip for one dotfile, and the one that got
+	 * through was three folders down in a bundled library.
+	 */
+	public function test_a_hidden_file_anywhere_is_a_failure(): void {
+		$dist = $this->workspace(
+			$this->shippable() + array(
+				'.editorconfig'              => "root = true\n",
+				'.cache/deep/down/file.txt'  => 'x',
+				'.cache/another.txt'         => 'x',
+				'.cache/.inner'              => 'x',
+				'assets/css/not.hidden.css'  => 'a{}',
+				'vendor-prefixed/sugarcommerce/flyouts/test-results/.last-run.json' => '{}',
+			),
+			'my-plugin'
+		);
+
+		$this->assertSame(
+			array(
+				'.cache',
+				'.editorconfig',
+				'vendor-prefixed/sugarcommerce/flyouts/test-results/.last-run.json',
+			),
+			Dist::hidden( $dist ),
+			'Each once, a folder for everything in it; a dot inside a name hides nothing.'
+		);
+
+		$this->assertSame(
+			array(
+				'a hidden file shipped: .cache',
+				'a hidden file shipped: .editorconfig',
+				'a hidden file shipped: vendor-prefixed/sugarcommerce/flyouts/test-results/.last-run.json',
+			),
+			Dist::failures( $dist )
+		);
+
+		$this->assertSame(
+			array( 'a hidden file shipped: .cache', 'a hidden file shipped: vendor-prefixed/sugarcommerce/flyouts/test-results/.last-run.json' ),
+			Dist::failures( $dist, 'vendor-prefixed', array( '.editorconfig' ) ),
+			'One shipped on purpose is named, and excuses no other.'
+		);
+	}
+
+	public function test_a_repository_s_own_folders_are_named_once_as_what_they_are(): void {
+		$dist = $this->workspace( $this->shippable() + array( '.github/workflows/ci.yml' => 'on: push' ), 'my-plugin' );
+
+		$this->assertSame( array( 'a development file shipped: .github' ), Dist::failures( $dist ) );
+	}
+
 	public function test_a_missing_autoloader_is_a_failure(): void {
 		$files = $this->shippable();
 		unset( $files['vendor-prefixed/autoload.php'] );

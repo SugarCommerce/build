@@ -170,7 +170,7 @@ final class ConsoleTest extends TestCase {
 		$this->run_command( array( 'textdomain', 'rewrite', 'my-plugin', $dist ) );
 
 		$this->assertSame(
-			array( 0, "verify-build: OK — the zip holds no development files, no library text domain (PHP or script) and no unprefixed SugarCommerce\\ name.\n", '' ),
+			array( 0, "verify-build: OK — the zip holds no development or hidden files, no library text domain (PHP or script) and no unprefixed SugarCommerce\\ name.\n", '' ),
 			$this->run_command( array( 'verify', '--dist=' . $dist ) )
 		);
 

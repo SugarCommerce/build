@@ -12,6 +12,7 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\Build;
 
+use SugarCommerce\Build\Loader\Trim;
 use SugarCommerce\Build\TextDomain\Domains;
 use SugarCommerce\Build\TextDomain\Pot;
 use SugarCommerce\Build\Verify\Dist;
@@ -26,6 +27,7 @@ use SugarCommerce\Build\Verify\Tree;
  *     sugar-build verify                                the working tree's prefixed autoloader
  *     sugar-build verify --dist=<folder>                an unpacked zip
  *     sugar-build verify --dist=<folder> --ships=build  ...that ships build/ on purpose
+ *     sugar-build loader <dir> <package>                trim a build's Composer loader for Plugin Check
  *
  * `verify` looks for the prefixed packages where the plugin's composer.json
  * tells Strauss to write them (`extra.strauss.target_directory`), read from
@@ -81,6 +83,10 @@ final class Console {
 
 		if ( 'textdomain' === $command ) {
 			return $this->textdomain( $args );
+		}
+
+		if ( 'loader' === $command ) {
+			return $this->loader( $args );
 		}
 
 		if ( 'verify' === $command ) {
@@ -159,6 +165,33 @@ final class Console {
 		}
 
 		return $this->usage();
+	}
+
+	/**
+	 * The `loader` command: see Loader\Trim.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param list<string> $args The libraries folder, and the @package tag.
+	 *
+	 * @return int
+	 */
+	private function loader( array $args ): int {
+		if ( 2 !== count( $args ) || ! is_dir( $args[0] ) || '' === trim( $args[1] ) ) {
+			return $this->usage();
+		}
+
+		try {
+			$changed = Trim::apply( $args[0], $args[1] );
+		} catch ( \RuntimeException $failed ) {
+			fwrite( $this->err, $failed->getMessage() . "\n" );
+
+			return 1;
+		}
+
+		fwrite( $this->out, 'loader: ' . count( $changed ) . " Composer files trimmed and guarded\n" );
+
+		return 0;
 	}
 
 	/**
@@ -297,6 +330,7 @@ final class Console {
 			. "       sugar-build textdomain check <dir>\n"
 			. "       sugar-build textdomain pot <domain> <dir> <file.pot>\n"
 			. "       sugar-build verify [--dist=<folder> [--ships=<name>]...] [--target=<folder>]\n"
+			. "       sugar-build loader <dir> <package>\n"
 		);
 
 		return 2;

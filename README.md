@@ -56,6 +56,12 @@ sugar-build verify --dist=/tmp/check/my-plugin
 # The same, for a plugin whose runtime is one of the development names: the
 # blocks wp-scripts compiles into build/ and the plugin registers from there.
 sugar-build verify --dist=/tmp/check/my-plugin --ships=build
+
+# A build's copy of Composer's loader, made fit for Plugin Check: drops
+# InstalledVersions and platform_check.php, cuts autoload.php down to the
+# lines that load the classes, and puts `defined( 'ABSPATH' ) || exit;` in
+# every Composer file that is not namespaced. Run on the staging copy only.
+sugar-build loader build/my-plugin/libraries 'My\Plugin'
 ```
 
 Exit 0 when the build is good, 1 when it is not, 2 for a command that is not

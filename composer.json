@@ -3,7 +3,7 @@
   "description": "Build tools for WordPress plugins: text domains, .pot files and zip checks.",
   "type": "library",
   "license": "GPL-2.0-or-later",
-  "homepage": "https://github.com/sugarcommerce/build",
+  "homepage": "https://github.com/SugarCommerce/build",
   "authors": [
     {
       "name": "David Sherlock",
@@ -34,8 +34,8 @@
   "minimum-stability": "dev",
   "prefer-stable": true,
   "support": {
-    "issues": "https://github.com/sugarcommerce/build/issues",
-    "source": "https://github.com/sugarcommerce/build"
+    "issues": "https://github.com/SugarCommerce/build/issues",
+    "source": "https://github.com/SugarCommerce/build"
   },
   "keywords": [
     "wordpress",

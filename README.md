@@ -24,10 +24,50 @@ to ship broken that say nothing at build time:
 Every plugin carried its own copy of the two scripts that catch these, and the
 copies had drifted. This is the one copy.
 
+## Features
+
+* Give the bundled libraries' strings the plugin's text domain, in PHP and in
+  scripts, built or not
+* Write the plugin's `.pot` from a built copy, library strings included
+* Check that every file the plugin requires is there, and every prefixed type
+  resolves through its autoloader
+* Check an unpacked zip: no development or hidden file, no library text
+  domain, no unprefixed `SugarCommerce\` name
+* Make a build's copy of Composer's loader fit for Plugin Check
+
 ## Installation
 
 ```bash
 composer require --dev sugarcommerce/build
+```
+
+## Quick start
+
+`composer.json`:
+
+```json
+"scripts": {
+    "prefix": [
+        "@setup-strauss",
+        "@php -d error_reporting=E_ALL^E_DEPRECATED bin/strauss.phar",
+        "sugar-build verify"
+    ],
+    "pot": [
+        "@build",
+        "sugar-build textdomain pot my-plugin build/my-plugin languages/my-plugin.pot"
+    ]
+}
+```
+
+`verify` checks the folder it is run from, under the folder its composer.json
+tells Strauss to write to (`extra.strauss.target_directory`, `vendor-prefixed`
+when unset; `--target=` overrides it). The build script installs the
+staging copy with `--no-dev`, where this package is absent, so it puts the
+working tree's `vendor/bin` on the `PATH` first:
+
+```sh
+PATH="$ROOT/vendor/bin:$PATH"
+export PATH
 ```
 
 ## Commands
@@ -67,35 +107,6 @@ sugar-build loader build/my-plugin/libraries 'My\Plugin'
 Exit 0 when the build is good, 1 when it is not, 2 for a command that is not
 one of these.
 
-## In a plugin
-
-`composer.json`:
-
-```json
-"scripts": {
-    "prefix": [
-        "@setup-strauss",
-        "@php -d error_reporting=E_ALL^E_DEPRECATED bin/strauss.phar",
-        "sugar-build verify"
-    ],
-    "pot": [
-        "@build",
-        "sugar-build textdomain pot my-plugin build/my-plugin languages/my-plugin.pot"
-    ]
-}
-```
-
-`verify` checks the folder it is run from, under the folder its composer.json
-tells Strauss to write to (`extra.strauss.target_directory`, `vendor-prefixed`
-when unset; `--target=` overrides it). The build script installs the
-staging copy with `--no-dev`, where this package is absent, so it puts the
-working tree's `vendor/bin` on the `PATH` first:
-
-```sh
-PATH="$ROOT/vendor/bin:$PATH"
-export PATH
-```
-
 ## What `verify` leaves alone
 
 * The Freemius SDK loads its own classes from `start.php`, so the autoloader
@@ -108,8 +119,9 @@ export PATH
 
 ## Requirements
 
-PHP 8.3 with the tokenizer and mbstring extensions. No WordPress.
+* PHP 8.3 or later, with the tokenizer and mbstring extensions
+* No WordPress needed: it runs from the command line
 
-## Licence
+## License
 
 GPL-2.0-or-later

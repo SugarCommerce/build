@@ -33,10 +33,15 @@ use RecursiveIteratorIterator;
 final class Tree {
 
 	/**
-	 * Files the plugin's own entry files require that are not there.
+	 * Files the plugin's own entry files name that are not there.
 	 *
-	 * A `require __DIR__ . '/src/file.php'` of something the build does not
-	 * contain is a fatal on activation.
+	 * A `require` of something the build does not contain is a fatal on
+	 * activation. A path counts when it is built on the plugin's folder:
+	 * `__DIR__ . '/src/file.php'`, or a constant the same file defines as
+	 * that folder (`define( 'MY_DIR', plugin_dir_path( __FILE__ ) )`) and
+	 * then uses, `MY_DIR . 'libraries/autoload.php'`, whether in a require
+	 * or in a list of places to try. `vendor/` paths are skipped: those are
+	 * development fallbacks, read only when readable, which a build deletes.
 	 *
 	 * @since 1.0.0
 	 *
@@ -47,15 +52,31 @@ final class Tree {
 	public static function missing_requires( string $root ): array {
 		$missing = array();
 
+		// What a constant must be defined as to stand for the plugin's folder.
+		$folder = '(?:plugin_dir_path\(\s*__FILE__\s*\)|trailingslashit\(\s*__DIR__\s*\)|__DIR__\s*\.\s*[\'"]/[\'"])';
+
 		foreach ( glob( $root . '/*.php' ) ?: array() as $entry ) {
-			if ( ! preg_match_all( '/require(?:_once)?\s+__DIR__\s*\.\s*\'([^\']+)\'/', (string) file_get_contents( $entry ), $m ) ) {
+			$code  = (string) file_get_contents( $entry );
+			$bases = array( '__DIR__\s*\.\s*\'/' );
+
+			if ( preg_match_all( '#define\(\s*[\'"](\w+)[\'"]\s*,\s*' . $folder . '\s*\)#', $code, $constants ) ) {
+				foreach ( $constants[1] as $constant ) {
+					$bases[] = preg_quote( $constant, '#' ) . '\s*\.\s*\'';
+				}
+			}
+
+			if ( ! preg_match_all( '#(?:' . implode( '|', $bases ) . ')([^\'$]+)\'#', $code, $m ) ) {
 				continue;
 			}
 
-			foreach ( $m[1] as $target ) {
-				if ( ! file_exists( $root . $target ) ) {
-					$missing[] = basename( $entry ) . ' requires ' . ltrim( $target, '/' );
+			foreach ( array_unique( $m[1] ) as $target ) {
+				$target = ltrim( $target, '/' );
+
+				if ( str_starts_with( $target, 'vendor/' ) || file_exists( $root . '/' . $target ) ) {
+					continue;
 				}
+
+				$missing[] = basename( $entry ) . ' requires ' . $target;
 			}
 		}
 

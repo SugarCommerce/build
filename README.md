@@ -131,6 +131,10 @@ one of these.
   Action Scheduler from its entry file. The autoloader is not asked for them.
 * A second class in a file whose first one resolves loads with it, and is
   noted rather than failed (stripe-php's `Reason.php` declares two).
+* A path in the plugin's own entry files counts when it is built on the
+  plugin's folder: `__DIR__ . '/…'`, or a constant the file defines as that
+  folder (`plugin_dir_path( __FILE__ )`). A `vendor/` path is a development
+  fallback the build deletes, and is not asked for.
 * A file its own package loads with `require_once __DIR__ . '/File.php'` is
   not meant to resolve through the autoloader. A type no file requires and no
   autoloader resolves still fails.

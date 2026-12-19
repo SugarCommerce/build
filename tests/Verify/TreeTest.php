@@ -135,6 +135,22 @@ final class TreeTest extends TestCase {
 		);
 	}
 
+	public function test_a_path_built_on_the_plugins_folder_constant_counts(): void {
+		$root = $this->workspace(
+			array(
+				'my-plugin.php'          => "<?php\ndefine( 'MY_DIR', plugin_dir_path( __FILE__ ) );\ndefine( 'MY_URL', plugin_dir_url( __FILE__ ) );\nrequire_once MY_DIR . 'src/Autoloader.php';\n\$files = array(\n\tMY_DIR . 'libraries/scheduler/scheduler.php',\n\tMY_DIR . 'vendor/scheduler/scheduler.php',\n);\nwp_enqueue_style( 'x', MY_URL . 'assets/gone.css' );\n",
+				'src/Autoloader.php'     => "<?php\n",
+			),
+			'my-plugin'
+		);
+
+		$this->assertSame(
+			array( 'my-plugin.php requires libraries/scheduler/scheduler.php' ),
+			Tree::missing_requires( $root ),
+			'The development fallback under vendor/ and a URL constant are not asked for.'
+		);
+	}
+
 	public function test_packages_shipping_tests_are_named_once(): void {
 		$this->assertSame(
 			array( 'sugarcommerce/s3', 'arraypress/edd-registrars' ),

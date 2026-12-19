@@ -12,9 +12,8 @@ no zip ever holds it.
 A plugin that bundles the SugarCommerce packages with Strauss has three ways
 to ship broken that say nothing at build time:
 
-* The libraries write their strings in `sugarcommerce` (and edd-registrars in
-  `arraypress`). Shipped that way, a language pack for the plugin never
-  translates them.
+* The libraries write their strings in `sugarcommerce`. Shipped that way, a
+  language pack for the plugin never translates them.
 * Composer's classmap generator silently skips a class whose filename does not
   match its name. One typo (`SIgner.php`) removes a class from the build, and
   the first to find out is whoever activates the plugin.

@@ -153,12 +153,12 @@ final class TreeTest extends TestCase {
 
 	public function test_packages_shipping_tests_are_named_once(): void {
 		$this->assertSame(
-			array( 'sugarcommerce/s3', 'arraypress/edd-registrars' ),
+			array( 'sugarcommerce/s3', 'sugarcommerce/edd' ),
 			Tree::packages_shipping_tests(
 				array(
 					'/site/plugin/libraries/sugarcommerce/s3/tests/ATest.php',
 					'/site/plugin/libraries/sugarcommerce/s3/tests/BTest.php',
-					'/site/plugin/libraries/arraypress/edd-registrars/tests/CTest.php',
+					'/site/plugin/libraries/sugarcommerce/edd/tests/CTest.php',
 				),
 				'/site/plugin/libraries/'
 			)

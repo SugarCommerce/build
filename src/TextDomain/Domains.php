@@ -18,10 +18,9 @@ use RecursiveIteratorIterator;
 
 /**
  * The SugarCommerce packages write their strings in the `sugarcommerce` text
- * domain and arraypress/edd-registrars in `arraypress`. Shipped that way, a
- * language pack for the plugin that bundles them never translates them. A
- * build gives them the plugin's own domain in its copy of the libraries,
- * never the working tree.
+ * domain. Shipped that way, a language pack for the plugin that bundles them
+ * never translates them. A build gives them the plugin's own domain in its
+ * copy of the libraries, never the working tree.
  *
  * Only the domain argument of a gettext call is rewritten, so the same word
  * as an ordinary string is left alone. The libraries' scripts are the same:
@@ -39,7 +38,7 @@ final class Domains {
 	 *
 	 * @since 1.0.0
 	 */
-	public const array LIBRARIES = array( 'sugarcommerce', 'arraypress' );
+	public const array LIBRARIES = array( 'sugarcommerce' );
 
 	/**
 	 * Every PHP (or script) file under a folder, sorted, minus the ones no

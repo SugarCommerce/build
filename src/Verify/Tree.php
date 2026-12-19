@@ -268,7 +268,7 @@ final class Tree {
 	/**
 	 * Whether another file in the same package requires this one by path.
 	 *
-	 * edd-registrars declares EDD_Batch_Callback_Processor in the global
+	 * sugarcommerce/edd declares EDD_Batch_Callback_Processor in the global
 	 * namespace, extending an EDD class and behind a class_exists() early
 	 * return, and loads it with require_once from the one place that needs
 	 * it. PSR-4 cannot map that file and is not meant to, so it is not an

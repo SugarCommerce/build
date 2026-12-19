@@ -21,8 +21,8 @@ final class DomainsTest extends TestCase {
 	use Workspace;
 
 	public function test_only_the_domain_argument_changes(): void {
-		$php = "<?php\n// The 'sugarcommerce' packages.\n\$slug = 'sugarcommerce';\necho __( 'sugarcommerce', 'sugarcommerce' );\necho esc_html_x( \"Save\", 'button', \"arraypress\" );\necho __( 'Mine', 'my-plugin' );\nwp_set_script_translations( 'handle', 'sugarcommerce' );\n";
-		$js  = "/* 'sugarcommerce' */\nconst slug = 'sugarcommerce';\nconst a = __( 'Upload', 'sugarcommerce' ), b = (0,r._x)(\"Save\",\"button\",\"arraypress\");\n";
+		$php = "<?php\n// The 'sugarcommerce' packages.\n\$slug = 'sugarcommerce';\necho __( 'sugarcommerce', 'sugarcommerce' );\necho esc_html_x( \"Save\", 'button', \"sugarcommerce\" );\necho __( 'Mine', 'my-plugin' );\nwp_set_script_translations( 'handle', 'sugarcommerce' );\n";
+		$js  = "/* 'sugarcommerce' */\nconst slug = 'sugarcommerce';\nconst a = __( 'Upload', 'sugarcommerce' ), b = (0,r._x)(\"Save\",\"button\",\"sugarcommerce\");\n";
 		$dir = $this->workspace(
 			array(
 				'lib/src/Thing.php' => $php,
@@ -63,7 +63,7 @@ final class DomainsTest extends TestCase {
 	public function test_what_is_left_is_named_by_file_and_line(): void {
 		$dir = $this->workspace(
 			array(
-				'b/Two.php' => "<?php\n\n\necho __( 'A', 'arraypress' );\n",
+				'b/Two.php' => "<?php\n\n\necho __( 'A', 'sugarcommerce' );\n",
 				'a/One.php' => "<?php\necho __( 'A', 'sugarcommerce' );\necho __( 'B', 'sugarcommerce' );\n",
 				'a/app.js'  => "\n__( 'A', 'sugarcommerce' );\n",
 			)

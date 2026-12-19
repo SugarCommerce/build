@@ -133,26 +133,35 @@ final class Tree {
 	 *
 	 * @since 1.0.0
 	 *
+	 * A type that does not resolve but shares its file with one that does is
+	 * not missing: requiring the file defines both. PSR-4 says one class a
+	 * file and the classmap takes only the one the file is named for, but the
+	 * other is in the build, which is what this asks. stripe-php's Reason.php
+	 * declares Reason and ReasonRequest; that is upstream's to tidy.
+	 *
+	 * @since 1.0.0
+	 *
 	 * @param array<string, string> $types      Name => file, from {@see self::types()}.
 	 *                                          The ones not expected to resolve
 	 *                                          are taken out of it.
 	 * @param object                $loader     Composer's ClassLoader for the folder.
 	 * @param string                $vendor_dir The prefixed vendor folder.
+	 * @param array<string, string> $reachable  Filled with the types that load
+	 *                                          with another in their file.
 	 *
 	 * @return array<string, string> Name => file for each that should
 	 *                               resolve and does not.
 	 */
-	public static function unresolved( array &$types, object $loader, string $vendor_dir ): array {
+	public static function unresolved( array &$types, object $loader, string $vendor_dir, array &$reachable = array() ): array {
 		$missing = array();
+		$own     = self::self_loading( $vendor_dir );
 
 		foreach ( $types as $name => $path ) {
-			// The Freemius SDK requires its own classes from start.php, which
-			// Composer knows only as a files-autoload entry, so the class
-			// loader is not expected to resolve them. The plugin's build
-			// script checks that start.php shipped.
-			if ( str_contains( $path, '/freemius/' ) ) {
-				unset( $types[ $name ] );
-				continue;
+			foreach ( $own as $dir ) {
+				if ( str_starts_with( $path, $dir . '/' ) ) {
+					unset( $types[ $name ] );
+					continue 2;
+				}
 			}
 
 			if ( false !== $loader->findFile( $name ) ) {
@@ -164,10 +173,75 @@ final class Tree {
 				continue;
 			}
 
+			foreach ( array_keys( $types, $path, true ) as $sibling ) {
+				if ( $sibling !== $name && false !== $loader->findFile( $sibling ) ) {
+					$reachable[ $name ] = $path;
+					continue 2;
+				}
+			}
+
 			$missing[ $name ] = $path;
 		}
 
 		return $missing;
+	}
+
+	/**
+	 * The packages that load their own classes.
+	 *
+	 * A package whose composer.json gives Composer no way to find its classes
+	 * (no `psr-4`, `psr-0` or `classmap`) requires them itself: Action
+	 * Scheduler from its entry file, the Freemius SDK from start.php. The
+	 * autoloader is not expected to resolve those. Read from the
+	 * installed.json Strauss writes beside the copy, so it holds after a
+	 * build has deleted vendor/.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $vendor_dir The prefixed vendor folder.
+	 *
+	 * @return list<string> Their folders.
+	 */
+	public static function self_loading( string $vendor_dir ): array {
+		$file = $vendor_dir . '/composer/installed.json';
+		$json = is_file( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : null;
+		$dirs = array();
+
+		foreach ( is_array( $json ) ? (array) ( $json['packages'] ?? $json ) : array() as $package ) {
+			$name     = is_array( $package ) ? (string) ( $package['name'] ?? '' ) : '';
+			$autoload = is_array( $package ) ? (array) ( $package['autoload'] ?? array() ) : array();
+
+			if ( '' !== $name && ! array_intersect_key( $autoload, array_flip( array( 'psr-4', 'psr-0', 'classmap' ) ) ) ) {
+				$dirs[] = $vendor_dir . '/' . $name;
+			}
+		}
+
+		return $dirs;
+	}
+
+	/**
+	 * The packages the plugin tells Strauss to copy that are not in its copy.
+	 *
+	 * Strauss copies only what `extra.strauss.packages` names, and their
+	 * dependencies. A package named there and absent from the folder was
+	 * skipped, and the plugin ships without a dependency it declares:
+	 * SugarCart went months without Action Scheduler that way, with no error
+	 * anywhere.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $root       The plugin's folder.
+	 * @param string $vendor_dir The prefixed vendor folder.
+	 *
+	 * @return list<string> "vendor/name" for each.
+	 */
+	public static function absent_packages( string $root, string $vendor_dir ): array {
+		$file = rtrim( $root, '/' ) . '/composer.json';
+		$json = is_file( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : null;
+
+		$named = is_array( $json ) ? (array) ( $json['extra']['strauss']['packages'] ?? array() ) : array();
+
+		return array_values( array_filter( $named, static fn( $name ): bool => is_string( $name ) && '' !== $name && ! is_dir( $vendor_dir . '/' . $name ) ) );
 	}
 
 	/**

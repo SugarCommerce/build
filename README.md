@@ -20,6 +20,8 @@ to ship broken that say nothing at build time:
   the first to find out is whoever activates the plugin.
 * A name Strauss did not rename stays `SugarCommerce\…`, and with SugarCart
   active finds SugarCart's copy: another plugin's classes, at another version.
+* Strauss copies only what its list names, and skips a name it cannot find
+  without a word: the plugin ships without a dependency it declares.
 * Strauss copies and never deletes. A class a package moved or dropped stays
   in the build from the last run, so the build keeps passing on code no
   release has; and code still naming the old class fatals only when that line
@@ -34,8 +36,9 @@ copies had drifted. This is the one copy.
   scripts, built or not
 * Write the plugin's `.pot` from a built copy, library strings included
 * Empty the Strauss folder before a build, so it holds this run's copy only
-* Check that every file the plugin requires is there, and every prefixed type
-  resolves through its autoloader
+* Check that every package named for Strauss to copy was copied, every file
+  the plugin requires is there, and every prefixed type resolves through its
+  autoloader
 * Check that every class the code names is in the build: the plugin's own
   code against what Strauss wrote, the libraries against each other
 * Check an unpacked zip: no development or hidden file, no library text
@@ -123,8 +126,11 @@ one of these.
 
 ## What `verify` leaves alone
 
-* The Freemius SDK loads its own classes from `start.php`, so the autoloader
-  is not asked for them.
+* A package that gives Composer no way to find its classes (no `psr-4`,
+  `psr-0` or `classmap`) loads them itself: the Freemius SDK from `start.php`,
+  Action Scheduler from its entry file. The autoloader is not asked for them.
+* A second class in a file whose first one resolves loads with it, and is
+  noted rather than failed (stripe-php's `Reason.php` declares two).
 * A file its own package loads with `require_once __DIR__ . '/File.php'` is
   not meant to resolve through the autoloader. A type no file requires and no
   autoloader resolves still fails.
@@ -135,7 +141,8 @@ one of these.
   class (`$this->schema::class`, a method called `use`).
 * The plugin's own code is checked under Strauss's prefix and any namespace it
   leaves unprefixed (`exclude_from_prefix.namespaces`). Its `tests/`, `bin/`,
-  `build/`, `vendor/` and hidden folders are not shipped code and are skipped.
+  `build/`, `vendor/` and hidden folders are not shipped code and are skipped,
+  and so is whatever its `.distignore` keeps out of the zip.
 * The libraries are checked in `vendor/`, before Strauss renames anything,
   against the namespaces of the runtime packages installed. The files a plugin
   keeps out of its copy (`exclude_from_copy.file_patterns`) are skipped: what

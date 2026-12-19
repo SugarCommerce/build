@@ -305,6 +305,39 @@ final class ConsoleTest extends TestCase {
 		$this->assertSame( 0, $this->run_command( array( 'verify' ), $root )[0] );
 	}
 
+	public function test_what_the_zip_leaves_out_is_not_read(): void {
+		$root = $this->built( array( 'Mine\\Lib\\A\\Signer', 'Mine\\Lib\\A\\Signed', 'Mine\\Lib\\A\\Words' ) );
+
+		file_put_contents( $root . '/composer.json', '{"extra":{"strauss":{"namespace_prefix":"Mine\\\\Lib\\\\"}}}' );
+		mkdir( $root . '/docs/harness', 0777, true );
+		mkdir( $root . '/src/docs', 0777, true );
+		file_put_contents( $root . '/docs/harness/seed.php', "<?php\nnamespace Mine\\Plugin;\n\nnew \\Mine\\Lib\\Faker\\Data();\n" );
+		file_put_contents( $root . '/src/docs/Page.php', "<?php\nnamespace Mine\\Plugin;\n\nnew \\Mine\\Lib\\Gone\\Page();\n" );
+		file_put_contents( $root . '/.distignore', "# Kept out of the zip.\n/docs\n*.md\n" );
+
+		list( $code, , $err ) = $this->run_command( array( 'verify' ), $root );
+
+		$this->assertSame( 1, $code, 'An anchored line leaves a folder of the same name deeper down alone.' );
+		$this->assertStringContainsString( "  Mine\\Lib\\Gone\\Page\n", $err );
+		$this->assertStringNotContainsString( 'Faker', $err );
+
+		file_put_contents( $root . '/.distignore', "docs\n" );
+
+		$this->assertSame( 0, $this->run_command( array( 'verify' ), $root )[0], 'A line without a slash matches at any depth.' );
+	}
+
+	public function test_a_package_strauss_skipped_fails_before_anything_else(): void {
+		$root = $this->built( array( 'Mine\\Lib\\A\\Signer', 'Mine\\Lib\\A\\Signed', 'Mine\\Lib\\A\\Words' ) );
+
+		file_put_contents( $root . '/composer.json', '{"extra":{"strauss":{"target_directory":"vendor-prefixed","packages":["pkg/a","woo/scheduler"]}}}' );
+
+		list( $code, $out, $err ) = $this->run_command( array( 'verify' ), $root );
+
+		$this->assertSame( 1, $code );
+		$this->assertSame( '', $out );
+		$this->assertSame( "verify-build: FAILED — packages Strauss was told to copy are not in vendor-prefixed/.\n\n  woo/scheduler\n\nThe plugin ships without a dependency it declares.\n", $err );
+	}
+
 	public function test_clean_empties_the_target_composer_json_names(): void {
 		$root = $this->built( array() );
 

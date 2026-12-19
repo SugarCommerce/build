@@ -401,12 +401,70 @@ final class References {
 	 * @return array<string, list<array{0: string, 1: int}>> File => its names.
 	 */
 	public static function plugin( string $root, string $target ): array {
+		$root    = rtrim( $root, '/' );
+		$ignored = self::distignore( $root );
+
 		return self::in(
 			$root,
 			self::SKIP,
 			// The target's name is skipped only at the top: a src/libraries/
 			// folder of the plugin's own is still its code.
-			static fn( string $path ): bool => ! str_starts_with( $path, rtrim( $root, '/' ) . '/' . trim( $target, '/' ) . '/' )
+			static fn( string $path ): bool => ! str_starts_with( $path, $root . '/' . trim( $target, '/' ) . '/' )
+				&& ! self::ignored( substr( $path, strlen( $root ) + 1 ), $ignored )
 		);
+	}
+
+	/**
+	 * The lines of the plugin's .distignore: what never goes in its zip,
+	 * so cannot fatal on a site.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $root The plugin's folder.
+	 *
+	 * @return list<string>
+	 */
+	private static function distignore( string $root ): array {
+		$file = $root . '/.distignore';
+
+		if ( ! is_file( $file ) ) {
+			return array();
+		}
+
+		$lines = array_map( 'trim', (array) file( $file, FILE_IGNORE_NEW_LINES ) );
+
+		return array_values( array_filter( $lines, static fn( string $line ): bool => '' !== $line && '#' !== $line[0] && '/' !== $line ) );
+	}
+
+	/**
+	 * Whether a path matches a .distignore line, as rsync reads one: a line
+	 * opening with `/` matches from the plugin's root, any other at any
+	 * depth; a folder matched takes everything in it.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string       $relative The path, from the plugin's root.
+	 * @param list<string> $patterns The .distignore lines.
+	 *
+	 * @return bool
+	 */
+	private static function ignored( string $relative, array $patterns ): bool {
+		$parts = explode( '/', $relative );
+		$count = count( $parts );
+
+		foreach ( $patterns as $line ) {
+			$anchored = '/' === $line[0];
+			$pattern  = trim( $line, '/' );
+
+			for ( $start = 0; $start < ( $anchored ? 1 : $count ); $start++ ) {
+				for ( $end = $start + 1; $end <= $count; $end++ ) {
+					if ( fnmatch( $pattern, implode( '/', array_slice( $parts, $start, $end - $start ) ), FNM_PATHNAME ) ) {
+						return true;
+					}
+				}
+			}
+		}
+
+		return false;
 	}
 }

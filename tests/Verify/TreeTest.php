@@ -89,18 +89,6 @@ final class TreeTest extends TestCase {
 		$this->assertCount( 2, $types, 'A type that should resolve stays counted.' );
 	}
 
-	public function test_freemius_loads_itself_and_is_not_asked_for(): void {
-		$vendor = $this->workspace(
-			array( 'freemius/wordpress-sdk/includes/class-freemius.php' => "<?php\nclass Freemius {}\n" ),
-			'vendor-prefixed'
-		);
-
-		$types = Tree::types( $vendor );
-
-		$this->assertSame( array(), Tree::unresolved( $types, $this->loader( array() ), $vendor ) );
-		$this->assertSame( array(), $types );
-	}
-
 	public function test_a_file_its_own_package_requires_is_not_missing(): void {
 		$vendor = $this->workspace(
 			array(
@@ -170,5 +158,64 @@ final class TreeTest extends TestCase {
 			),
 			'The site folder being called libraries too changes nothing.'
 		);
+	}
+
+	public function test_a_package_that_loads_its_own_classes_is_not_expected_to_resolve(): void {
+		$vendor = $this->workspace(
+			array(
+				'composer/installed.json'                 => (string) json_encode(
+					array(
+						'packages' => array(
+							array( 'name' => 'woo/scheduler', 'autoload' => null ),
+							array( 'name' => 'freemius/wordpress-sdk', 'autoload' => array( 'files' => array( 'start.php' ) ) ),
+							array( 'name' => 'mine/a', 'autoload' => array( 'psr-4' => array( 'Mine\\Lib\\A\\' => 'src/' ) ) ),
+						),
+					)
+				),
+				'woo/scheduler/classes/ActionScheduler.php' => "<?php\nclass ActionScheduler {}\n",
+				'freemius/wordpress-sdk/includes/class-freemius.php' => "<?php\nclass Freemius {}\n",
+				'mine/a/src/Lost.php'                     => "<?php\nnamespace Mine\\Lib\\A;\n\nclass Lost {}\n",
+			),
+			'vendor-prefixed'
+		);
+
+		$this->assertSame( array( $vendor . '/woo/scheduler', $vendor . '/freemius/wordpress-sdk' ), Tree::self_loading( $vendor ) );
+
+		$types = Tree::types( $vendor );
+
+		$this->assertSame( array( 'Mine\\Lib\\A\\Lost' ), array_keys( Tree::unresolved( $types, $this->loader( array() ), $vendor ) ), 'A PSR-4 package that does not resolve is still missing.' );
+		$this->assertSame( array( 'Mine\\Lib\\A\\Lost' ), array_keys( $types ) );
+	}
+
+	public function test_a_type_sharing_a_file_with_one_that_resolves_loads_with_it(): void {
+		$vendor = $this->workspace(
+			array(
+				'pay/lib/Reason.php' => "<?php\nnamespace Mine\\Lib\\Pay;\n\nclass ReasonRequest {}\n\nclass Reason {}\n",
+				'pay/lib/Alone.php'  => "<?php\nnamespace Mine\\Lib\\Pay;\n\nclass Alone {}\n\nclass Lonely {}\n",
+			),
+			'vendor-prefixed'
+		);
+
+		$types     = Tree::types( $vendor );
+		$reachable = array();
+		$missing   = Tree::unresolved( $types, $this->loader( array( 'Mine\\Lib\\Pay\\Reason' ) ), $vendor, $reachable );
+
+		ksort( $missing );
+
+		$this->assertSame( array( 'Mine\\Lib\\Pay\\ReasonRequest' ), array_keys( $reachable ) );
+		$this->assertSame( array( 'Mine\\Lib\\Pay\\Alone', 'Mine\\Lib\\Pay\\Lonely' ), array_keys( $missing ), 'Two that do not resolve do not vouch for each other.' );
+	}
+
+	public function test_a_package_strauss_was_told_to_copy_and_did_not_is_named(): void {
+		$root = $this->workspace(
+			array(
+				'composer.json'                => '{"extra":{"strauss":{"packages":["mine/a","woo/scheduler"]}}}',
+				'libraries/mine/a/src/Thing.php' => "<?php\n",
+			),
+			'my-plugin'
+		);
+
+		$this->assertSame( array( 'woo/scheduler' ), Tree::absent_packages( $root, $root . '/libraries' ) );
+		$this->assertSame( array(), Tree::absent_packages( $root . '/nowhere', $root . '/libraries' ) );
 	}
 }

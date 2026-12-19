@@ -290,6 +290,14 @@ final class Console {
 			return 1;
 		}
 
+		$absent_packages = Tree::absent_packages( $root, $vendor_dir );
+
+		if ( $absent_packages ) {
+			fwrite( $this->err, "verify-build: FAILED — packages Strauss was told to copy are not in {$target}/.\n\n  " . implode( "\n  ", $absent_packages ) . "\n\nThe plugin ships without a dependency it declares.\n" );
+
+			return 1;
+		}
+
 		// ABSPATH is deliberately left undefined.
 		//
 		// Packages guard their WordPress-only files with it, and the ones
@@ -308,9 +316,10 @@ final class Console {
 			return 1;
 		}
 
-		$declared = $types;
-		$missing  = Tree::unresolved( $types, $loader, $vendor_dir );
-		$checked  = count( $types );
+		$declared  = $types;
+		$reachable = array();
+		$missing   = Tree::unresolved( $types, $loader, $vendor_dir, $reachable );
+		$checked   = count( $types );
 
 		if ( $missing ) {
 			fwrite( $this->err, sprintf( "verify-build: FAILED — %d of %d types are not autoloadable.\n\n", count( $missing ), $checked ) );
@@ -351,6 +360,14 @@ final class Console {
 		}
 
 		fwrite( $this->out, "verify-build: OK — all {$checked} prefixed types resolve through the autoloader, and every class the code names is in the build.\n" );
+
+		if ( $reachable ) {
+			fwrite( $this->err, "verify-build: note — these share a file with a class that does resolve, so they load with it:\n" );
+
+			foreach ( $reachable as $name => $path ) {
+				fwrite( $this->err, "  {$name} (" . str_replace( $root . '/', '', $path ) . ")\n" );
+			}
+		}
 
 		$packages = Tree::packages_shipping_tests( $tests, $vendor_dir );
 

@@ -119,14 +119,14 @@ final class Trim {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param string $class   Composer's loader class.
+	 * @param string $loader  Composer's loader class.
 	 * @param string $package The @package tag.
 	 *
 	 * @return string
 	 */
-	public static function autoload( string $class, string $package ): string {
+	public static function autoload( string $loader, string $package ): string {
 		return "<?php\n/**\n * Loads the bundled libraries' classes.\n *\n * @package {$package}\n */\n\n"
-			. self::GUARD . "\n\nrequire_once __DIR__ . '/composer/autoload_real.php';\n\nreturn {$class}::getLoader();\n";
+			. self::GUARD . "\n\nrequire_once __DIR__ . '/composer/autoload_real.php';\n\nreturn {$loader}::getLoader();\n";
 	}
 
 	/**

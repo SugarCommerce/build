@@ -1,6 +1,6 @@
 {
   "name": "sugarcommerce/build",
-  "description": "What a plugin's build runs: gives the bundled libraries' strings the plugin's text domain, writes its .pot, and checks that the prefixed autoloader and the zip are what a customer can load. Development only.",
+  "description": "Build tools for WordPress plugins: text domains, .pot files and zip checks.",
   "type": "library",
   "license": "GPL-2.0-or-later",
   "homepage": "https://github.com/sugarcommerce/build",

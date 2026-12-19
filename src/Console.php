@@ -16,6 +16,7 @@ use SugarCommerce\Build\Loader\Trim;
 use SugarCommerce\Build\TextDomain\Domains;
 use SugarCommerce\Build\TextDomain\Pot;
 use SugarCommerce\Build\Verify\Dist;
+use SugarCommerce\Build\Verify\References;
 use SugarCommerce\Build\Verify\Tree;
 
 /**
@@ -24,7 +25,9 @@ use SugarCommerce\Build\Verify\Tree;
  *     sugar-build textdomain rewrite <domain> <dir>     give <dir>'s library strings <domain>
  *     sugar-build textdomain check <dir>                exit 1 if a library domain is left in <dir>
  *     sugar-build textdomain pot <domain> <dir> <file>  write <domain>'s strings under <dir> to a .pot
- *     sugar-build verify                                the working tree's prefixed autoloader
+ *     sugar-build clean                                 empty the Strauss target before a build
+ *     sugar-build verify                                the working tree's prefixed autoloader,
+ *                                                       and the names the code uses
  *     sugar-build verify --dist=<folder>                an unpacked zip
  *     sugar-build verify --dist=<folder> --ships=build  ...that ships build/ on purpose
  *     sugar-build loader <dir> <package>                trim a build's Composer loader for Plugin Check
@@ -87,6 +90,10 @@ final class Console {
 
 		if ( 'loader' === $command ) {
 			return $this->loader( $args );
+		}
+
+		if ( 'clean' === $command ) {
+			return array() === $args ? $this->clean( rtrim( $root, '/' ) ) : $this->usage();
 		}
 
 		if ( 'verify' === $command ) {
@@ -195,6 +202,31 @@ final class Console {
 	}
 
 	/**
+	 * The `clean` command: see Target::clean().
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $root The plugin's folder.
+	 *
+	 * @return int
+	 */
+	private function clean( string $root ): int {
+		$target = Target::of( $root );
+
+		try {
+			$removed = Target::clean( $root, $target );
+		} catch ( \RuntimeException $refused ) {
+			fwrite( $this->err, $refused->getMessage() . "\n" );
+
+			return 1;
+		}
+
+		fwrite( $this->out, 0 === $removed ? "clean: {$target}/ not built yet, nothing to empty\n" : "clean: {$target}/ emptied ({$removed} files) for Strauss to fill\n" );
+
+		return 0;
+	}
+
+	/**
 	 * Check an unpacked zip.
 	 *
 	 * @since 1.0.0
@@ -276,8 +308,9 @@ final class Console {
 			return 1;
 		}
 
-		$missing = Tree::unresolved( $types, $loader, $vendor_dir );
-		$checked = count( $types );
+		$declared = $types;
+		$missing  = Tree::unresolved( $types, $loader, $vendor_dir );
+		$checked  = count( $types );
 
 		if ( $missing ) {
 			fwrite( $this->err, sprintf( "verify-build: FAILED — %d of %d types are not autoloadable.\n\n", count( $missing ), $checked ) );
@@ -300,7 +333,24 @@ final class Console {
 			return 1;
 		}
 
-		fwrite( $this->out, "verify-build: OK — all {$checked} prefixed types resolve through the autoloader.\n" );
+		$absent = $this->absent( $root, $target, $declared );
+
+		if ( $absent ) {
+			fwrite( $this->err, sprintf( "verify-build: FAILED — %d %s the code uses %s declared nowhere in the build.\n\n", count( $absent ), 1 === count( $absent ) ? 'name' : 'names', 1 === count( $absent ) ? 'is' : 'are' ) );
+
+			foreach ( $absent as $name => $places ) {
+				$shown = array_map( static fn( string $place ): string => str_replace( $root . '/', '', $place ), array_slice( $places, 0, 3 ) );
+				$more  = count( $places ) > 3 ? ' and ' . ( count( $places ) - 3 ) . ' more' : '';
+
+				fwrite( $this->err, "  {$name}\n    named in: " . implode( ', ', $shown ) . $more . "\n\n" );
+			}
+
+			fwrite( $this->err, "A class that moved to another package, or a package missing from the Strauss list, fatals when that line runs.\n" );
+
+			return 1;
+		}
+
+		fwrite( $this->out, "verify-build: OK — all {$checked} prefixed types resolve through the autoloader, and every class the code names is in the build.\n" );
 
 		$packages = Tree::packages_shipping_tests( $tests, $vendor_dir );
 
@@ -317,6 +367,54 @@ final class Console {
 	}
 
 	/**
+	 * The classes the code names that the build does not declare.
+	 *
+	 * Two readings. The plugin's own code, against what Strauss wrote: a
+	 * prefixed name with no type behind it. And the libraries' code in
+	 * vendor/, before Strauss rewrote it, against the runtime packages: a
+	 * library naming a class its dependency does not have. See
+	 * Verify\References.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string                $root     The plugin's folder.
+	 * @param string                $target   The folder Strauss wrote to.
+	 * @param array<string, string> $declared The types Strauss wrote, name => file.
+	 *
+	 * @return array<string, list<string>> Missing name => "file:line" for each place.
+	 */
+	private function absent( string $root, string $target, array $declared ): array {
+		$absent = References::missing( References::plugin( $root, $target ), $declared, Target::namespaces( $root ) );
+		$vendor = Target::runtime( $root );
+
+		if ( array() === $vendor['dirs'] ) {
+			return $absent;
+		}
+
+		$skip  = $vendor['skip'];
+		$keep  = static function ( string $path ) use ( $root, $skip ): bool {
+			$relative = substr( $path, strlen( $root . '/vendor/' ) );
+
+			foreach ( $skip as $pattern ) {
+				if ( 1 === @preg_match( '~' . $pattern . '~', $relative ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a pattern Strauss rejects too is not this check's to report.
+					return false;
+				}
+			}
+
+			return true;
+		};
+		$types = array();
+		$named = array();
+
+		foreach ( $vendor['dirs'] as $dir ) {
+			$types += Tree::types( $dir );
+			$named += References::in( $dir, array( 'tests', 'Tests', 'vendor', 'node_modules' ), $keep );
+		}
+
+		return array_merge( $absent, References::missing( $named, $types, $vendor['namespaces'] ) );
+	}
+
+	/**
 	 * Say what the commands are.
 	 *
 	 * @since 1.0.0
@@ -329,6 +427,7 @@ final class Console {
 			"usage: sugar-build textdomain rewrite <domain> <dir>\n"
 			. "       sugar-build textdomain check <dir>\n"
 			. "       sugar-build textdomain pot <domain> <dir> <file.pot>\n"
+			. "       sugar-build clean\n"
 			. "       sugar-build verify [--dist=<folder> [--ships=<name>]...] [--target=<folder>]\n"
 			. "       sugar-build loader <dir> <package>\n"
 		);

@@ -20,6 +20,10 @@ to ship broken that say nothing at build time:
   the first to find out is whoever activates the plugin.
 * A name Strauss did not rename stays `SugarCommerce\…`, and with SugarCart
   active finds SugarCart's copy: another plugin's classes, at another version.
+* Strauss copies and never deletes. A class a package moved or dropped stays
+  in the build from the last run, so the build keeps passing on code no
+  release has; and code still naming the old class fatals only when that line
+  runs.
 
 Every plugin carried its own copy of the two scripts that catch these, and the
 copies had drifted. This is the one copy.
@@ -29,8 +33,11 @@ copies had drifted. This is the one copy.
 * Give the bundled libraries' strings the plugin's text domain, in PHP and in
   scripts, built or not
 * Write the plugin's `.pot` from a built copy, library strings included
+* Empty the Strauss folder before a build, so it holds this run's copy only
 * Check that every file the plugin requires is there, and every prefixed type
   resolves through its autoloader
+* Check that every class the code names is in the build: the plugin's own
+  code against what Strauss wrote, the libraries against each other
 * Check an unpacked zip: no development or hidden file, no library text
   domain, no unprefixed `SugarCommerce\` name
 * Make a build's copy of Composer's loader fit for Plugin Check
@@ -49,6 +56,7 @@ composer require --dev sugarcommerce/build
 "scripts": {
     "prefix": [
         "@setup-strauss",
+        "sugar-build clean",
         "@php -d error_reporting=E_ALL^E_DEPRECATED bin/strauss.phar",
         "sugar-build verify"
     ],
@@ -84,8 +92,14 @@ sugar-build textdomain check build/my-plugin
 # Write the plugin's .pot from a built copy, library strings and scripts included.
 sugar-build textdomain pot my-plugin build/my-plugin languages/my-plugin.pot
 
-# The working tree: every file the entry files require is there, and every
-# type under vendor-prefixed/ resolves through its autoloader.
+# Empty the folder Strauss writes to, before it writes. Only a folder Strauss
+# has built (it holds autoload.php), never the plugin's own src/, vendor/ and
+# the like, whatever composer.json says.
+sugar-build clean
+
+# The working tree: every file the entry files require is there, every type
+# under vendor-prefixed/ resolves through its autoloader, and every class the
+# code names is declared in the build.
 sugar-build verify
 
 # An unpacked zip: no development file and no hidden one (WordPress.org
@@ -116,6 +130,16 @@ one of these.
   autoloader resolves still fails.
 * Test files in a package are reported, not failed: that package is missing
   an `export-ignore` rule.
+* Names are read with PHP's tokenizer, so comments, docblocks and strings
+  never count, and neither do functions, constants or a member named like a
+  class (`$this->schema::class`, a method called `use`).
+* The plugin's own code is checked under Strauss's prefix and any namespace it
+  leaves unprefixed (`exclude_from_prefix.namespaces`). Its `tests/`, `bin/`,
+  `build/`, `vendor/` and hidden folders are not shipped code and are skipped.
+* The libraries are checked in `vendor/`, before Strauss renames anything,
+  against the namespaces of the runtime packages installed. The files a plugin
+  keeps out of its copy (`exclude_from_copy.file_patterns`) are skipped: what
+  they name was left out on purpose.
 
 ## Requirements
 

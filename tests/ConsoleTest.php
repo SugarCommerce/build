@@ -114,7 +114,7 @@ final class ConsoleTest extends TestCase {
 		$root = $this->built( array( 'Mine\\Lib\\A\\Signer', 'Mine\\Lib\\A\\Signed', 'Mine\\Lib\\A\\Words' ) );
 
 		$this->assertSame(
-			array( 0, "verify-build: OK — all 3 prefixed types resolve through the autoloader.\n", '' ),
+			array( 0, "verify-build: OK — all 3 prefixed types resolve through the autoloader, and every class the code names is in the build.\n", '' ),
 			$this->run_command( array( 'verify' ), $root . '/' )
 		);
 	}
@@ -202,7 +202,7 @@ final class ConsoleTest extends TestCase {
 		file_put_contents( $root . '/my-plugin.php', "<?php\nrequire_once __DIR__ . '/libraries/autoload.php';\n" );
 
 		$this->assertSame(
-			array( 0, "verify-build: OK — all 3 prefixed types resolve through the autoloader.\n", '' ),
+			array( 0, "verify-build: OK — all 3 prefixed types resolve through the autoloader, and every class the code names is in the build.\n", '' ),
 			$this->run_command( array( 'verify' ), $root )
 		);
 	}
@@ -249,6 +249,77 @@ final class ConsoleTest extends TestCase {
 		$this->assertSame( 2, $this->run_command( array( 'verify', '--dist=' . $dist, '--ships=' ) )[0], 'An empty name is not one.' );
 	}
 
+	public function test_a_class_the_plugin_names_that_the_build_lacks_fails(): void {
+		$all  = array( 'Mine\\Lib\\A\\Signer', 'Mine\\Lib\\A\\Signed', 'Mine\\Lib\\A\\Words' );
+		$root = $this->built( $all );
+
+		file_put_contents( $root . '/composer.json', '{"extra":{"strauss":{"namespace_prefix":"Mine\\\\Lib\\\\"}}}' );
+		mkdir( $root . '/src' );
+		file_put_contents( $root . '/src/Export.php', "<?php\nnamespace Mine\\Plugin;\n\nuse Mine\\Lib\\A\\Signer;\nuse Mine\\Lib\\Text\\Csv;\n\nCsv::cell( Signer::class );\n" );
+
+		list( $code, $out, $err ) = $this->run_command( array( 'verify' ), $root );
+
+		$this->assertSame( 1, $code );
+		$this->assertSame( '', $out );
+		$this->assertSame(
+			"verify-build: FAILED — 1 name the code uses is declared nowhere in the build.\n\n"
+			. "  Mine\\Lib\\Text\\Csv\n    named in: src/Export.php:5, src/Export.php:7\n\n"
+			. "A class that moved to another package, or a package missing from the Strauss list, fatals when that line runs.\n",
+			$err
+		);
+
+		file_put_contents( $root . '/src/Export.php', "<?php\nnamespace Mine\\Plugin;\n\nuse Mine\\Lib\\A\\Signer;\n\nSigner::class;\n" );
+
+		$this->assertSame( 0, $this->run_command( array( 'verify' ), $root )[0] );
+	}
+
+	public function test_a_library_naming_what_its_dependency_lacks_fails_unless_it_is_left_out(): void {
+		$root = $this->built( array( 'Mine\\Lib\\A\\Signer', 'Mine\\Lib\\A\\Signed', 'Mine\\Lib\\A\\Words' ) );
+
+		mkdir( $root . '/vendor/composer', 0777, true );
+		mkdir( $root . '/vendor/mine/fields/src/Picker', 0777, true );
+		mkdir( $root . '/vendor/mine/text/src', 0777, true );
+		file_put_contents(
+			$root . '/vendor/composer/installed.json',
+			(string) json_encode(
+				array(
+					'packages' => array(
+						array( 'name' => 'mine/fields', 'autoload' => array( 'psr-4' => array( 'Mine\\Fields\\' => 'src/' ) ) ),
+						array( 'name' => 'mine/text', 'autoload' => array( 'psr-4' => array( 'Mine\\Text\\' => 'src/' ) ) ),
+					),
+				)
+			)
+		);
+		file_put_contents( $root . '/vendor/mine/text/src/Strings.php', "<?php\nnamespace Mine\\Text;\n\nfinal class Strings {}\n" );
+		file_put_contents( $root . '/vendor/mine/fields/src/Field.php', "<?php\nnamespace Mine\\Fields;\n\nuse Mine\\Text\\Strings;\n\nfinal class Field {}\n" );
+		file_put_contents( $root . '/vendor/mine/fields/src/Picker/Swatch.php', "<?php\nnamespace Mine\\Fields\\Picker;\n\nuse Mine\\Text\\Display\\Color;\n\nfinal class Swatch {}\n" );
+
+		list( $code, , $err ) = $this->run_command( array( 'verify' ), $root );
+
+		$this->assertSame( 1, $code );
+		$this->assertStringContainsString( "  Mine\\Text\\Display\\Color\n    named in: vendor/mine/fields/src/Picker/Swatch.php:4\n", $err );
+
+		// A plugin that keeps the picker out of its copy has nothing to fix.
+		file_put_contents( $root . '/composer.json', '{"extra":{"strauss":{"exclude_from_copy":{"file_patterns":["^mine/fields/src/Picker/"]}}}}' );
+
+		$this->assertSame( 0, $this->run_command( array( 'verify' ), $root )[0] );
+	}
+
+	public function test_clean_empties_the_target_composer_json_names(): void {
+		$root = $this->built( array() );
+
+		file_put_contents( $root . '/composer.json', '{"extra":{"strauss":{"target_directory":"vendor-prefixed"}}}' );
+
+		$this->assertSame( array( 0, "clean: vendor-prefixed/ emptied (4 files) for Strauss to fill\n", '' ), $this->run_command( array( 'clean' ), $root ) );
+		$this->assertSame( array( 0, "clean: vendor-prefixed/ not built yet, nothing to empty\n", '' ), $this->run_command( array( 'clean' ), $root ) );
+		$this->assertFileExists( $root . '/my-plugin.php' );
+
+		file_put_contents( $root . '/composer.json', '{"extra":{"strauss":{"target_directory":"src"}}}' );
+
+		$this->assertSame( 1, $this->run_command( array( 'clean' ), $root )[0] );
+		$this->assertSame( 2, $this->run_command( array( 'clean', 'extra' ), $root )[0] );
+	}
+
 	public function test_the_script_itself_runs_without_the_plugins_autoloader(): void {
 		$root = $this->built( array( 'Mine\\Lib\\A\\Signer', 'Mine\\Lib\\A\\Signed', 'Mine\\Lib\\A\\Words' ) );
 		$bin  = dirname( __DIR__ ) . '/bin/sugar-build';
@@ -258,6 +329,6 @@ final class ConsoleTest extends TestCase {
 		exec( 'cd ' . escapeshellarg( $root ) . ' && ' . escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( $bin ) . ' verify 2>&1', $lines, $code );
 
 		$this->assertSame( 0, $code );
-		$this->assertSame( array( 'verify-build: OK — all 3 prefixed types resolve through the autoloader.' ), $lines );
+		$this->assertSame( array( 'verify-build: OK — all 3 prefixed types resolve through the autoloader, and every class the code names is in the build.' ), $lines );
 	}
 }

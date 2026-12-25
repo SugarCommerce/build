@@ -121,6 +121,57 @@ final class LanguagesTest extends TestCase {
 		);
 	}
 
+	public function test_strings_go_into_every_file_at_once(): void {
+		$dir = $this->folder();
+
+		file_put_contents( $dir . '/shop-ja.po', "msgid \"\"\nmsgstr \"\"\n\"Plural-Forms: nplurals=1; plural=0;\\n\"\n" );
+
+		$count = Languages::put(
+			'shop',
+			$dir,
+			array(
+				array(
+					'msgid'        => '%d left',
+					'msgid_plural' => '%d are "left"',
+					'notes'        => array( '#. translators: %d: how many.', '#: src/Stock.php' ),
+					'in'           => array(
+						'de_DE' => array( 'Noch %d', 'Noch „%d“' ),
+						'ja'    => '残り%d点',
+					),
+				),
+				array(
+					'msgid'   => 'Save',
+					'msgctxt' => 'button',
+					'in'      => array( 'ja' => '保存' ),
+				),
+				array(
+					'msgid'  => 'One file',
+					'remove' => true,
+				),
+			)
+		);
+
+		$this->assertSame( 3, $count );
+		$this->assertStringEndsWith( "msgctxt \"button\"\nmsgid \"Save\"\nmsgstr \"\"\n\n#. translators: %d: how many.\n#: src/Stock.php\nmsgid \"%d left\"\nmsgid_plural \"%d are \\\"left\\\"\"\nmsgstr[0] \"\"\nmsgstr[1] \"\"\n", (string) file_get_contents( $dir . '/shop.pot' ) );
+		$this->assertSame(
+			array(
+				'Hello <a>%1$s</a>, %2$s {shop}' => '%2$s, hallo <a>%1$s</a> {shop}',
+				"button\4Save"                   => 'Sichern',
+				'%d left'                        => "Noch %d\0Noch „%d“",
+			),
+			( include $dir . '/shop-de_DE.l10n.php' )['messages'],
+			'What was there is kept, but for what was taken out.'
+		);
+		$this->assertSame(
+			array(
+				'%d left'      => '残り%d点',
+				"button\4Save" => '保存',
+			),
+			( include $dir . '/shop-ja.l10n.php' )['messages']
+		);
+		$this->assertSame( array( 'ja: not translated: "Hello <a>%1$s</a>, %2$s {shop}"' ), Languages::problems( 'shop', $dir ) );
+	}
+
 	public function test_a_file_is_read_over_several_lines_without_its_fuzzy_strings(): void {
 		$dir = $this->workspace( array( 'a.po' => "msgid \"\"\nmsgstr \"\"\n\"Language: de\\n\"\n\nmsgid \"\"\n\"Say \\\"hi\\\"\\n\"\n\"now\"\nmsgstr \"\"\n\"Sag \"\n\"hallo\"\n\n#, fuzzy\nmsgid \"Old\"\nmsgstr \"Alt\"\n" ) );
 		$po  = Po::read( $dir . '/a.po' );

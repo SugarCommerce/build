@@ -211,10 +211,10 @@ final class Pot {
 		$pot  = '# Copyright (C) ' . gmdate( 'Y' ) . " ArrayPress Limited\n";
 		$pot .= '# This file is distributed under the same licence as the ' . $name . " plugin.\n";
 		$pot .= "msgid \"\"\nmsgstr \"\"\n";
-		$pot .= self::quote( 'Project-Id-Version: ' . $name . "\n" ) . "\n";
+		$pot .= Po::quote( 'Project-Id-Version: ' . $name . "\n" ) . "\n";
 		$pot .= "\"MIME-Version: 1.0\\n\"\n\"Content-Type: text/plain; charset=UTF-8\\n\"\n\"Content-Transfer-Encoding: 8bit\\n\"\n";
 		$pot .= "\"Language-Team: ArrayPress <support@arraypress.com>\\n\"\n";
-		$pot .= self::quote( 'X-Domain: ' . $domain . "\n" ) . "\n";
+		$pot .= Po::quote( 'X-Domain: ' . $domain . "\n" ) . "\n";
 
 		foreach ( $entries as $entry ) {
 			$pot .= "\n";
@@ -228,40 +228,18 @@ final class Pot {
 			}
 
 			if ( isset( $entry['msgctxt'] ) ) {
-				$pot .= 'msgctxt ' . self::quote( $entry['msgctxt'] ) . "\n";
+				$pot .= 'msgctxt ' . Po::quote( $entry['msgctxt'] ) . "\n";
 			}
 
-			$pot .= 'msgid ' . self::quote( $entry['msgid'] ) . "\n";
+			$pot .= 'msgid ' . Po::quote( $entry['msgid'] ) . "\n";
 
 			if ( isset( $entry['plural'] ) ) {
-				$pot .= 'msgid_plural ' . self::quote( $entry['plural'] ) . "\nmsgstr[0] \"\"\nmsgstr[1] \"\"\n";
+				$pot .= 'msgid_plural ' . Po::quote( $entry['plural'] ) . "\nmsgstr[0] \"\"\nmsgstr[1] \"\"\n";
 			} else {
 				$pot .= "msgstr \"\"\n";
 			}
 		}
 
 		return $pot;
-	}
-
-	/**
-	 * A string as a PO quoted string.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @param string $value The string.
-	 *
-	 * @return string
-	 */
-	private static function quote( string $value ): string {
-		return '"' . strtr(
-			$value,
-			array(
-				'\\' => '\\\\',
-				'"'  => '\\"',
-				"\n" => '\\n',
-				"\t" => '\\t',
-				"\r" => '\\r',
-			)
-		) . '"';
 	}
 }

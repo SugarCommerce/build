@@ -96,6 +96,12 @@ sugar-build textdomain rewrite my-plugin build/my-plugin/vendor-prefixed
 sugar-build languages build my-plugin languages
 sugar-build languages check my-plugin languages
 
+# Put new or changed strings in the .pot and every .po at once, then build:
+# [ { "msgid": "Sold out", "in": { "de_DE": "Ausverkauft", "ja": "売り切れ" } } ]
+# with msgid_plural, msgctxt and notes where a string has them, a list of forms
+# for a plural, or "remove": true.
+sugar-build languages put my-plugin languages strings.json
+
 # Exit 1 if a library domain is left.
 sugar-build textdomain check build/my-plugin
 

@@ -92,6 +92,62 @@ final class Languages {
 	}
 
 	/**
+	 * Put strings in the template and in every language at once, or take
+	 * them out, and write the languages again.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string      $domain  The text domain.
+	 * @param string      $dir     The folder.
+	 * @param array<mixed> $strings Each a `msgid`, with `msgid_plural`, `msgctxt` and `notes` (comment lines, `#. …` or `#: …`) where it has them, and `in`: what it is by locale, a string or a list of forms. One already there keeps what is not given. With `remove` true it goes from every file.
+	 *
+	 * @return int How many were put in, changed or taken out.
+	 * @throws \RuntimeException When a file cannot be read or written, or a string is no string.
+	 */
+	public static function put( string $domain, string $dir, array $strings ): int {
+		$files = array( '' => self::template( $domain, $dir ) ) + self::files( $domain, $dir );
+
+		foreach ( $files as $locale => $file ) {
+			$po      = Po::read( $file );
+			$entries = $po['entries'];
+
+			foreach ( $strings as $string ) {
+				if ( ! is_array( $string ) || ! is_string( $string['msgid'] ?? null ) || '' === $string['msgid'] ) {
+					throw new \RuntimeException( 'languages: a string needs its msgid' );
+				}
+
+				$key = Po::key( $string['msgid'], $string['msgctxt'] ?? null );
+
+				if ( ! empty( $string['remove'] ) ) {
+					unset( $entries[ $key ] );
+					continue;
+				}
+
+				$given = '' === $locale ? array() : (array) ( $string['in'][ $locale ] ?? array() );
+				$old   = $entries[ $key ] ?? array();
+
+				$entries[ $key ] = array(
+					'notes'   => array_values( $string['notes'] ?? $old['notes'] ?? array() ),
+					'msgid'   => $string['msgid'],
+					'plural'  => $string['msgid_plural'] ?? $old['plural'] ?? null,
+					'msgctxt' => $string['msgctxt'] ?? null,
+					'forms'   => array() !== $given ? array_values( $given ) : ( $old['forms'] ?? array() ),
+				);
+			}
+
+			$forms = '' === $locale ? 2 : self::plurals( $po['headers']['plural-forms'] ?? '' );
+
+			if ( false === file_put_contents( $file, Po::render( $po['top'], $entries, $forms ) ) ) {
+				throw new \RuntimeException( "languages: could not write {$file}" ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- A command-line tool's message, never a page's.
+			}
+		}
+
+		self::build( $domain, $dir );
+
+		return count( $strings );
+	}
+
+	/**
 	 * The template the translations are of.
 	 *
 	 * @since 1.0.0

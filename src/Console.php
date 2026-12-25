@@ -28,6 +28,7 @@ use SugarCommerce\Build\Verify\Tree;
  *     sugar-build textdomain pot <domain> <dir> <file>  write <domain>'s strings under <dir> to a .pot
  *     sugar-build languages check <domain> <dir>        exit 1 if a translation in <dir> would break a page
  *     sugar-build languages build <domain> <dir>        write each .po in <dir> as WordPress reads it
+ *     sugar-build languages put <domain> <dir> <file>   put the strings in a JSON file in every language
  *     sugar-build clean                                 empty the Strauss target before a build
  *     sugar-build verify                                the working tree's prefixed autoloader,
  *                                                       and the names the code uses
@@ -191,13 +192,31 @@ final class Console {
 	 * @return int
 	 */
 	private function languages( array $args ): int {
-		[ $action, $domain, $dir ] = $args + array( '', '', '' );
+		[ $action, $domain, $dir, $file ] = $args + array( '', '', '', '' );
 
-		if ( 3 !== count( $args ) || ! in_array( $action, array( 'check', 'build' ), true ) || ! is_dir( $dir ) ) {
+		$wants = array(
+			'check' => 3,
+			'build' => 3,
+			'put'   => 4,
+		);
+
+		if ( count( $args ) !== ( $wants[ $action ] ?? 0 ) || ! is_dir( $dir ) ) {
 			return $this->usage();
 		}
 
 		try {
+			if ( 'put' === $action ) {
+				$strings = is_file( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : null;
+
+				if ( ! is_array( $strings ) || ! array_is_list( $strings ) ) {
+					throw new \RuntimeException( "languages: {$file} is not a JSON list of strings" ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- A command-line tool's message, never a page's.
+				}
+
+				fwrite( $this->out, 'languages: ' . Languages::put( $domain, $dir, $strings ) . " put in every language\n" );
+
+				return 0;
+			}
+
 			if ( 'build' === $action ) {
 				fwrite( $this->out, 'languages: wrote ' . implode( ', ', Languages::build( $domain, $dir ) ) . "\n" );
 
@@ -494,6 +513,7 @@ final class Console {
 			. "       sugar-build textdomain pot <domain> <dir> <file.pot>\n"
 			. "       sugar-build languages check <domain> <dir>\n"
 			. "       sugar-build languages build <domain> <dir>\n"
+			. "       sugar-build languages put <domain> <dir> <strings.json>\n"
 			. "       sugar-build clean\n"
 			. "       sugar-build verify [--dist=<folder> [--ships=<name>]...] [--target=<folder>]\n"
 			. "       sugar-build loader <dir> <package>\n"

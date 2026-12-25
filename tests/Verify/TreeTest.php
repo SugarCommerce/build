@@ -182,9 +182,18 @@ final class TreeTest extends TestCase {
 				'composer/installed.json'                 => (string) json_encode(
 					array(
 						'packages' => array(
-							array( 'name' => 'woo/scheduler', 'autoload' => null ),
-							array( 'name' => 'freemius/wordpress-sdk', 'autoload' => array( 'files' => array( 'start.php' ) ) ),
-							array( 'name' => 'mine/a', 'autoload' => array( 'psr-4' => array( 'Mine\\Lib\\A\\' => 'src/' ) ) ),
+							array(
+								'name' => 'woo/scheduler',
+								'autoload' => null,
+							),
+							array(
+								'name' => 'freemius/wordpress-sdk',
+								'autoload' => array( 'files' => array( 'start.php' ) ),
+							),
+							array(
+								'name' => 'mine/a',
+								'autoload' => array( 'psr-4' => array( 'Mine\\Lib\\A\\' => 'src/' ) ),
+							),
 						),
 					)
 				),

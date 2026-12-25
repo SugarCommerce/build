@@ -31,6 +31,7 @@ copies had drifted. This is the one copy.
 
 ## Features
 
+* Check a plugin's own translations, and compile them for WordPress
 * Give the bundled libraries' strings the plugin's text domain, in PHP and in
   scripts, built or not
 * Write the plugin's `.pot` from a built copy, library strings included
@@ -87,6 +88,13 @@ export PATH
 # tokenizer, scripts built or not; only the domain argument of a gettext call
 # changes.
 sugar-build textdomain rewrite my-plugin build/my-plugin/vendor-prefixed
+
+# Write each my-plugin-{locale}.po in a folder as the .l10n.php WordPress
+# reads, and check them against the my-plugin.pot beside them: a string left
+# out, a placeholder lost or made up, a tag not closed, the wrong number of
+# plurals, or a file not built since its .po changed.
+sugar-build languages build my-plugin languages
+sugar-build languages check my-plugin languages
 
 # Exit 1 if a library domain is left.
 sugar-build textdomain check build/my-plugin

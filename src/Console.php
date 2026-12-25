@@ -14,6 +14,7 @@ namespace SugarCommerce\Build;
 
 use SugarCommerce\Build\Loader\Trim;
 use SugarCommerce\Build\TextDomain\Domains;
+use SugarCommerce\Build\TextDomain\Languages;
 use SugarCommerce\Build\TextDomain\Pot;
 use SugarCommerce\Build\Verify\Dist;
 use SugarCommerce\Build\Verify\References;
@@ -25,6 +26,8 @@ use SugarCommerce\Build\Verify\Tree;
  *     sugar-build textdomain rewrite <domain> <dir>     give <dir>'s library strings <domain>
  *     sugar-build textdomain check <dir>                exit 1 if a library domain is left in <dir>
  *     sugar-build textdomain pot <domain> <dir> <file>  write <domain>'s strings under <dir> to a .pot
+ *     sugar-build languages check <domain> <dir>        exit 1 if a translation in <dir> would break a page
+ *     sugar-build languages build <domain> <dir>        write each .po in <dir> as WordPress reads it
  *     sugar-build clean                                 empty the Strauss target before a build
  *     sugar-build verify                                the working tree's prefixed autoloader,
  *                                                       and the names the code uses
@@ -86,6 +89,10 @@ final class Console {
 
 		if ( 'textdomain' === $command ) {
 			return $this->textdomain( $args );
+		}
+
+		if ( 'languages' === $command ) {
+			return $this->languages( $args );
 		}
 
 		if ( 'loader' === $command ) {
@@ -172,6 +179,47 @@ final class Console {
 		}
 
 		return $this->usage();
+	}
+
+	/**
+	 * The `languages` commands: see TextDomain\Languages.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param list<string> $args What follows `languages`.
+	 *
+	 * @return int
+	 */
+	private function languages( array $args ): int {
+		[ $action, $domain, $dir ] = $args + array( '', '', '' );
+
+		if ( 3 !== count( $args ) || ! in_array( $action, array( 'check', 'build' ), true ) || ! is_dir( $dir ) ) {
+			return $this->usage();
+		}
+
+		try {
+			if ( 'build' === $action ) {
+				fwrite( $this->out, 'languages: wrote ' . implode( ', ', Languages::build( $domain, $dir ) ) . "\n" );
+
+				return 0;
+			}
+
+			$problems = Languages::problems( $domain, $dir );
+		} catch ( \RuntimeException $failed ) {
+			fwrite( $this->err, $failed->getMessage() . "\n" );
+
+			return 1;
+		}
+
+		if ( $problems ) {
+			fwrite( $this->err, 'languages: ' . count( $problems ) . " to put right:\n  " . implode( "\n  ", $problems ) . "\n" );
+
+			return 1;
+		}
+
+		fwrite( $this->out, 'languages: ' . count( Languages::files( $domain, $dir ) ) . " whole and up to date\n" );
+
+		return 0;
 	}
 
 	/**
@@ -444,6 +492,8 @@ final class Console {
 			"usage: sugar-build textdomain rewrite <domain> <dir>\n"
 			. "       sugar-build textdomain check <dir>\n"
 			. "       sugar-build textdomain pot <domain> <dir> <file.pot>\n"
+			. "       sugar-build languages check <domain> <dir>\n"
+			. "       sugar-build languages build <domain> <dir>\n"
 			. "       sugar-build clean\n"
 			. "       sugar-build verify [--dist=<folder> [--ships=<name>]...] [--target=<folder>]\n"
 			. "       sugar-build loader <dir> <package>\n"

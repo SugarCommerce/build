@@ -50,7 +50,7 @@ final class PhpTest extends TestCase {
 		$this->assertSame( array(), $this->names( "\$i18n->__( 'A', 'sugarcommerce' );" ) );
 		$this->assertSame( array(), $this->names( "\$i18n?->__( 'A', 'sugarcommerce' );" ) );
 		$this->assertSame( array(), $this->names( "I18n::__( 'A', 'sugarcommerce' );" ) );
-		$this->assertSame( array(), $this->names( "function __( \$text, \$domain ) {}" ) );
+		$this->assertSame( array(), $this->names( 'function __( $text, $domain ) {}' ) );
 		$this->assertSame( array(), $this->names( "\$f = '__';" ) );
 		$this->assertSame( array(), $this->names( "// __( 'A', 'sugarcommerce' );" ) );
 	}

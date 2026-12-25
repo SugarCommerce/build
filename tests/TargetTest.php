@@ -67,7 +67,10 @@ final class TargetTest extends TestCase {
 	}
 
 	public function test_clean_refuses_a_folder_that_is_the_plugins_own(): void {
-		$root = $this->workspace( array( 'src/autoload.php' => '<?php', 'vendor/autoload.php' => '<?php' ) );
+		$root = $this->workspace( array(
+			'src/autoload.php' => '<?php',
+			'vendor/autoload.php' => '<?php',
+		) );
 
 		foreach ( array( '', '.', '/', 'src', 'src/deeper', 'vendor', '../elsewhere', 'libraries/../src' ) as $target ) {
 			try {
@@ -99,10 +102,27 @@ final class TargetTest extends TestCase {
 				'vendor/composer/installed.json' => json_encode(
 					array(
 						'packages'          => array(
-							array( 'name' => 'mine/a', 'autoload' => array( 'psr-4' => array( 'Mine\\A\\' => 'src/' ) ) ),
-							array( 'name' => 'mine/b', 'autoload' => array( 'psr-4' => array( 'Mine\\B\\' => 'src/', 'Mine\\Shared\\' => 'shared/' ) ) ),
-							array( 'name' => 'mine/gone', 'autoload' => array( 'psr-4' => array( 'Mine\\Gone\\' => 'src/' ) ) ),
-							array( 'name' => 'phpunit/phpunit', 'autoload' => array( 'classmap' => array( 'src/' ) ) ),
+							array(
+								'name' => 'mine/a',
+								'autoload' => array( 'psr-4' => array( 'Mine\\A\\' => 'src/' ) ),
+							),
+							array(
+								'name' => 'mine/b',
+								'autoload' => array(
+									'psr-4' => array(
+										'Mine\\B\\' => 'src/',
+										'Mine\\Shared\\' => 'shared/',
+									),
+								),
+							),
+							array(
+								'name' => 'mine/gone',
+								'autoload' => array( 'psr-4' => array( 'Mine\\Gone\\' => 'src/' ) ),
+							),
+							array(
+								'name' => 'phpunit/phpunit',
+								'autoload' => array( 'classmap' => array( 'src/' ) ),
+							),
 						),
 						'dev-package-names' => array( 'phpunit/phpunit' ),
 					)

@@ -284,8 +284,14 @@ final class ConsoleTest extends TestCase {
 			(string) json_encode(
 				array(
 					'packages' => array(
-						array( 'name' => 'mine/fields', 'autoload' => array( 'psr-4' => array( 'Mine\\Fields\\' => 'src/' ) ) ),
-						array( 'name' => 'mine/text', 'autoload' => array( 'psr-4' => array( 'Mine\\Text\\' => 'src/' ) ) ),
+						array(
+							'name' => 'mine/fields',
+							'autoload' => array( 'psr-4' => array( 'Mine\\Fields\\' => 'src/' ) ),
+						),
+						array(
+							'name' => 'mine/text',
+							'autoload' => array( 'psr-4' => array( 'Mine\\Text\\' => 'src/' ) ),
+						),
 					),
 				)
 			)
